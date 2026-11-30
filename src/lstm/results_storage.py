@@ -1,3 +1,4 @@
+import copy
 import json
 from pathlib import Path
 import joblib
@@ -12,6 +13,8 @@ class ResultsStorage:
         self.best_model_path = self.results_dir / "best_model.pt"
         self.best_params_path = self.results_dir / "best_params.json"
         self.scalers_path = self.results_dir / "scalers.joblib"
+        self.best_pt2_path = self.results_dir / "best_model.pt2"
+        self.scalers_json_path = self.results_dir / "scalers.json"
         self.param_keys = list(param_keys)
         self.key_metric = key_metric
         self.history_dir.mkdir(parents=True, exist_ok=True)
@@ -51,6 +54,32 @@ class ResultsStorage:
         with open(self.best_params_path, "w") as f:
             json.dump({"params": params, self.key_metric: metric}, f, indent=4, default=float)
         joblib.dump({"scaler_x": scaler_x, "scaler_y": scaler_y}, self.scalers_path)
+        self._export_matlab(model, params["ws"], scaler_x, scaler_y)
+
+    def _export_matlab(self, model, ws, scaler_x, scaler_y):
+        # best_model.pt2 (torch.export, input (batch, ws, 2)) and scalers.json, for importNetworkFromPyTorch in MATLAB
+        model = copy.deepcopy(model).cpu().to(torch.float32).eval()
+        example = (torch.zeros(2, int(ws), 2),)  # batch 2: with 1 torch.export fixes the batch dim
+        exported = torch.export.export(model, example, dynamic_shapes=({0: torch.export.Dim("batch")},))
+        torch.export.save(exported, self.best_pt2_path)
+
+        scalers = {name: {"mean": sc.mean_.tolist(), "scale": sc.scale_.tolist()}
+                   for name, sc in (("scaler_x", scaler_x), ("scaler_y", scaler_y))}
+        with open(self.scalers_json_path, "w") as f:
+            json.dump({"ws": int(ws), **scalers}, f, indent=4)
+
+    def export_best(self, build_model):
+        # Exports the already saved best model to .pt2 + scalers.json (results from before the export existed).
+        # build_model(params) -> nn.Module with the architecture of the saved state_dict
+        best = self.load_best()
+        if best is None:
+            raise FileNotFoundError(f"No best model in {self.results_dir}")
+        _, params, state_dict = best
+        model = build_model(params)
+        model.load_state_dict(state_dict)
+        scaler_x, scaler_y = self.load_scalers()
+        self._export_matlab(model, params["ws"], scaler_x, scaler_y)
+        return self.best_pt2_path
 
     def load_best(self, device=torch.device("cpu")):
         # Returns (metric, params, state_dict), or None if no best model was saved yet

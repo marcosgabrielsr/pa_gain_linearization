@@ -108,5 +108,5 @@ Mesma lógica do `GridSearchLSTM`: a mesma `param_grid`, combinações já feita
 
 - **Alvo:** `Dataset(train.x, G * train.x).normalize(scaler_x, scaler_y)`. O x vai para o espaço da entrada do PA, e G·x para o espaço da saída. O `normalize` com scalers dados só aplica a transformação, sem reajustar.
 - **Janelas:** `SWDataset(..., window = ws + wp − 1)`. O `SWDataset` já entrega o alvo do último instante da janela, que é exatamente G·x[n].
-- **`ResultsStorage(save_path, key_metric="val_nmse")`:** escolhe a menor NMSE de validação.
+- **`ResultsStorage(save_path, key_metric="val_nmse")`:** escolhe a menor NMSE de validação. O melhor DPD também é exportado em `best_model.pt2` + `scalers.json`, para o MATLAB ([results_storage.md](results_storage.md)).
 - `ws` na grade é a janela **do DPD**. A janela do PA (`wp`) é fixa, vinda do modelo do PA.

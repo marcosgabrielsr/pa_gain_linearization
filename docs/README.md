@@ -41,6 +41,7 @@ Modelo para novos ADRs: [adr/0000-modelo.md](adr/0000-modelo.md).
 | [src/metrics/metrics.py](../src/metrics/metrics.py) | [codigo/metrics.md](codigo/metrics.md) |
 | [src/plots/plots.py](../src/plots/plots.py) | [codigo/plots.md](codigo/plots.md) |
 | [notebooks/apa_linear_gain.ipynb](../notebooks/apa_linear_gain.ipynb) | [codigo/apa_linear_gain.md](codigo/apa_linear_gain.md) |
+| [src/lstm/results_storage.py](../src/lstm/results_storage.py) | [codigo/results_storage.md](codigo/results_storage.md) |
 | [src/dpd/](../src/dpd/), [scripts/check_dpd.py](../scripts/check_dpd.py) | [codigo/dpd.md](codigo/dpd.md), [codigo/dpd_lstm.md](codigo/dpd_lstm.md#scriptscheck_dpdpy) |
 
 ## Roteiro do DPD
