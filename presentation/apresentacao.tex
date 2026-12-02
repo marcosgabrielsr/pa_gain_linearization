@@ -1,5 +1,4 @@
 % Apresentacao: modelo LSTM do PA (APA_200MHz), ganho linear e DPD por aprendizado direto
-% Estilo: BibliotecasV2.sty do grupo (mesmo da apresentacao "Sistema 6G - VARMAX + GA")
 % Compilar: pdflatex apresentacao.tex (duas vezes, por causa do sumario)
 %
 % O que preencher (resultados que estao so na maquina do orientador):
@@ -12,62 +11,54 @@
 %        results/APA_200MHz/dpd/imagens/treino_validacao/dpd_history.png        (dpd_lstm.ipynb)
 %   As figuras do ganho linear ja estao em figs/ (extraidas do apa_linear_gain.ipynb).
 
-\documentclass[aspectratio=169, table, usenames, svgnames, dvipsnames, 10pt]{beamer}
+\documentclass[aspectratio=169,10pt]{beamer}
 
-% Bibliotecas, cores (UFMSBlue, cblue, cred, cgreen, corange, cgray) e estilos TikZ (nblock, sig) do grupo
-\usepackage{BibliotecasV2}
-
-\usepackage{bm}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
 \usepackage{listings}
-\usetikzlibrary{decorations.pathreplacing}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,decorations.pathreplacing,calc,fit}
 
-\setbeamerfont{frametitle}{size=\normalsize, series=\bfseries}
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{caption}[numbered]
+
+\graphicspath{{figs/}}
 
 % ---------------------------------------------------------------------------
 % Utilitarios
 % ---------------------------------------------------------------------------
-\newcommand{\preencher}[1]{\textcolor{cred}{\textbf{[#1]}}}
+\newcommand{\preencher}[1]{\textcolor{red}{\textbf{[#1]}}}
 
 % \figura{arquivo}{largura}: inclui a figura se existir; senao, desenha uma caixa com o nome
 \newcommand{\figura}[2]{%
   \IfFileExists{figs/#1}{%
-    \includegraphics[width=#2]{figs/#1}%
+    \includegraphics[width=#2]{#1}%
   }{%
-    \fbox{\parbox[c][0.45\textheight][c]{#2}{\centering\color{cred}\footnotesize
+    \fbox{\parbox[c][0.45\textheight][c]{#2}{\centering\color{red}\footnotesize
       Figura pendente:\\ \texttt{figs/\detokenize{#1}}}}%
   }%
 }
 
 \lstset{
   basicstyle=\ttfamily\scriptsize,
-  keywordstyle=\color{UFMSBlue}\bfseries,
-  commentstyle=\color{cgreen},
-  stringstyle=\color{corange},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!45!black},
+  stringstyle=\color{orange!70!black},
   showstringspaces=false,
   frame=single,
-  rulecolor=\color{cgray!50},
+  rulecolor=\color{gray!50},
   language=Python,
   columns=fullflexible,
 }
 
 \newcommand{\conj}[1]{#1^{*}}
-
-% Slide de titulo com os logos (usado na abertura e no encerramento)
-\newcommand{\slidetitulo}{%
-  \begin{frame}[plain]
-    \titlepage
-    \begin{textblock}{}(53, 73)
-      \includegraphics[width=5.5cm]{Imagens/logos/logo-PPGEE-v2-1.png}
-    \end{textblock}
-    \begin{textblock}{}(3, 74)
-      \includegraphics[width=1.2cm]{Imagens/logos/Carleton.eps}
-    \end{textblock}
-    \begin{textblock}{}(144, 74)
-      \includegraphics[width=1cm]{Imagens/logos/ufms.eps}
-    \end{textblock}
-    \addtocounter{framenumber}{-1}
-  \end{frame}%
-}
 
 % ---------------------------------------------------------------------------
 % Numeros a preencher (resultados da maquina do orientador)
@@ -101,35 +92,20 @@
 \newcommand{\DPDmaxu}{\preencher{max|u|}}
 
 % ---------------------------------------------------------------------------
-% Primeiro slide
-% ---------------------------------------------------------------------------
-\title{\textbf{Sistema 6G -- Pré-Distorsor Digital com uso de Inteligência Artificial: modelagem de PA com LSTM e DPD por aprendizado direto}}
+\title[Linearização do PA com LSTM]{Modelagem de PA com LSTM e\\Pré-distorção Digital por Aprendizado Direto}
 \subtitle{Dataset APA\_200MHz (OpenDPD)}
-
-\author[Grupo de Pesquisa]{\scriptsize
-    Grupo de Pesquisa em Telecomunicações Avançadas}
-
-\institute{\\[0.5mm]
-Prof. Dr. Guilherme Augusto Defalque \\
-Prof. Dr. Edson Batista \\
-Prof. Dr. Bruno Sereni \\
-Marcos Gabriel
-}
-
-\date{\tiny \today}
+\author{Marcos}
+\institute{FACOM}
+\date{\today}
 
 \begin{document}
 
-\slidetitulo
+\begin{frame}
+  \titlepage
+\end{frame}
 
-% Rodape: linha + numero do slide (como no modelo do grupo)
-\setbeamertemplate{footline}{\hrule \MyLogo}
-\setbeamertemplate{navigation symbols}{\large {\insertframenumber}}
-
-\begin{frame}[allowframebreaks]
-  \frametitle{Sumário}
-  \hspace*{+4.0em}
-  \footnotesize{\tableofcontents[hideallsubsections]}
+\begin{frame}{Sumário}
+  \tableofcontents
 \end{frame}
 
 % ===========================================================================
@@ -162,15 +138,16 @@ Marcos Gabriel
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[
       node distance=6mm,
-      etapa/.style={nblock, fill=cblue!10, draw=UFMSBlue, minimum width=3.1cm, minimum height=1.2cm}
+      etapa/.style={draw, rounded corners, fill=blue!8, minimum width=3.1cm, minimum height=1.2cm, align=center, font=\small},
+      seta/.style={-{Stealth[length=2.5mm]}, thick}
     ]
     \node[etapa] (a) {\textbf{1. Modelo do PA}\\LSTM (gêmeo digital)};
     \node[etapa, right=of a] (b) {\textbf{2. Grid search}\\hiperparâmetros};
     \node[etapa, right=of b] (c) {\textbf{3. Ganho linear} $G$\\mínimos quadrados};
-    \node[etapa, right=of c, fill=cblue, text=white] (d) {\textbf{4. DPD}\\LSTM treinada\\através do gêmeo};
-    \draw[sig] (a) -- (b);
-    \draw[sig] (b) -- (c);
-    \draw[sig] (c) -- (d);
+    \node[etapa, right=of c] (d) {\textbf{4. DPD}\\LSTM treinada\\através do gêmeo};
+    \draw[seta] (a) -- (b);
+    \draw[seta] (b) -- (c);
+    \draw[seta] (c) -- (d);
   \end{tikzpicture}%
   }
   \vspace{6mm}
@@ -239,18 +216,22 @@ Marcos Gabriel
 \begin{frame}{Arquitetura \texttt{PaLSTM}}
   \centering
   \resizebox{\linewidth}{!}{%
-  \begin{tikzpicture}[node distance=7mm]
-    \node[nblock, fill=cgray!15, minimum width=2.6cm] (in) {Janela de entrada\\$(W \times 2)$\\$x[n-W+1\ldots n]$};
-    \node[nblock, fill=cblue!15, right=of in, minimum width=2.4cm] (l1) {LSTM\\camada 1\\($H$)};
+  \begin{tikzpicture}[
+      node distance=7mm,
+      blk/.style={draw, rounded corners, minimum height=1.1cm, align=center, font=\small},
+      seta/.style={-{Stealth[length=2.5mm]}, thick}
+    ]
+    \node[blk, fill=gray!10, minimum width=2.6cm] (in) {Janela de entrada\\$(W \times 2)$\\$x[n-W+1\ldots n]$};
+    \node[blk, fill=blue!10, right=of in, minimum width=2.4cm] (l1) {LSTM\\camada 1\\($H$)};
     \node[right=4mm of l1] (dots) {$\cdots$};
-    \node[nblock, fill=cblue!15, right=4mm of dots, minimum width=2.4cm] (lL) {LSTM\\camada $L$\\($H$)};
-    \node[nblock, fill=corange!20, right=of lL, minimum width=2.2cm] (fc) {Linear\\$H \to 2$};
+    \node[blk, fill=blue!10, right=4mm of dots, minimum width=2.4cm] (lL) {LSTM\\camada $L$\\($H$)};
+    \node[blk, fill=orange!15, right=of lL, minimum width=2.2cm] (fc) {Linear\\$H \to 2$};
     \node[right=of fc, align=center] (out) {$\hat y[n]$\\$[\hat I,\,\hat Q]$};
-    \draw[sig] (in) -- (l1);
-    \draw[sig] (l1) -- (dots);
-    \draw[sig] (dots) -- (lL);
-    \draw[sig] (lL) -- node[above, font=\scriptsize]{$\mathbf{h}_W$} (fc);
-    \draw[sig] (fc) -- (out);
+    \draw[seta] (in) -- (l1);
+    \draw[seta] (l1) -- (dots);
+    \draw[seta] (dots) -- (lL);
+    \draw[seta] (lL) -- node[above, font=\scriptsize]{$\mathbf{h}_W$} (fc);
+    \draw[seta] (fc) -- (out);
   \end{tikzpicture}%
   }
   \vspace{5mm}
@@ -297,7 +278,7 @@ Marcos Gabriel
         \small
         \begin{tabular}{@{}ll@{}}
           \toprule
-          \textbf{Hiperparâmetro} & \textbf{Valores} \\
+          Hiperparâmetro & Valores \\
           \midrule
           Janela $W$ (\texttt{ws}) & 10, 20, 30 \\
           \texttt{hidden\_size} $H$ & 2, 4, 8, 16 \\
@@ -347,7 +328,7 @@ Marcos Gabriel
         \small
         \begin{tabular}{@{}lr@{}}
           \toprule
-          \textbf{Métrica} & \textbf{Valor} \\
+          Métrica & Valor \\
           \midrule
           NMSE & \PAnmse\ dB \\
           EVM & \PAevm\,\% \\
@@ -411,7 +392,7 @@ Marcos Gabriel
       \begin{itemize}
         \item Com memória, o mesmo $|x|$ dá saídas diferentes: a média por faixa limpa a nuvem.
         \item Faixas com menos de 50 amostras são descartadas (ruído).
-        \item \textcolor{cred}{\textbf{Análise exploratória:}} caracteriza a compressão, mas \textbf{não} é usada no cálculo de $G$.
+        \item \textcolor{red!70!black}{\textbf{Análise exploratória:}} caracteriza a compressão, mas \textbf{não} é usada no cálculo de $G$.
       \end{itemize}
       \vspace{1mm}
       \begin{table}
@@ -528,26 +509,27 @@ Marcos Gabriel
   \centering
   \begin{tikzpicture}[
       node distance=10mm,
-      blk/.style={nblock, minimum height=1.2cm, minimum width=2.8cm},
-      grad/.style={sig, corange!90!black, dashed}
+      blk/.style={draw, rounded corners, minimum height=1.2cm, minimum width=2.8cm, align=center, font=\small},
+      seta/.style={-{Stealth[length=2.5mm]}, thick},
+      grad/.style={-{Stealth[length=2.5mm]}, thick, red!75!black, dashed}
     ]
-    \node[nblock, fill=cgray!15, minimum width=1cm] (x) {$x$};
-    \node[blk, fill=cblue, text=white, right=of x] (dpd) {\textbf{DPD} $g_\theta$\\(treinável)};
-    \node[blk, fill=cred, text=white, right=14mm of dpd] (pa) {\textbf{LSTM do PA} $f_\phi$\\(congelada)};
+    \node (x) {$x$};
+    \node[blk, fill=green!15, right=of x] (dpd) {\textbf{DPD} $g_\theta$\\(treinável)};
+    \node[blk, fill=blue!10, right=14mm of dpd] (pa) {\textbf{LSTM do PA} $f_\phi$\\(congelada)};
     \node[right=of pa] (y) {$\hat y$};
-    \node[blk, fill=cred!10, below=12mm of pa, minimum width=4.2cm] (loss) {$\mathcal{L} = \frac{1}{N}\sum_n \big|\hat y[n] - G\,x[n]\big|^2$};
-    \node[nblock, fill=cgreen, text=white, minimum width=1.4cm, below=12mm of dpd] (g) {$\times\,G$};
+    \node[blk, fill=red!8, below=12mm of pa, minimum width=4.2cm] (loss) {$\mathcal{L} = \frac{1}{N}\sum_n \big|\hat y[n] - G\,x[n]\big|^2$};
+    \node[blk, fill=gray!10, minimum width=1.4cm, below=12mm of dpd] (g) {$\times\,G$};
 
-    \draw[sig] (x) -- (dpd);
-    \draw[sig] (dpd) -- node[above]{$u$} (pa);
-    \draw[sig] (pa) -- (y);
-    \draw[sig] (y) |- (loss);
-    \draw[sig] (x) |- (g);
-    \draw[sig] (g) -- node[above, font=\scriptsize]{$G\,x$} (loss);
+    \draw[seta] (x) -- (dpd);
+    \draw[seta] (dpd) -- node[above]{$u$} (pa);
+    \draw[seta] (pa) -- (y);
+    \draw[seta] (y) |- (loss);
+    \draw[seta] (x) |- (g);
+    \draw[seta] (g) -- node[above, font=\scriptsize]{$G\,x$} (loss);
 
     \draw[grad] ([yshift=3mm]pa.north east) -- node[above, font=\scriptsize]{$\partial\mathcal{L}/\partial u$ atravessa a LSTM} ([yshift=3mm]dpd.north east);
-    \node[font=\scriptsize, text=corange!90!black, above=1mm of dpd.north] {atualiza $\theta$};
-    \node[font=\scriptsize, text=cred, below=0mm of pa.south, xshift=2mm, anchor=north west] {$\phi$ fixo};
+    \node[font=\scriptsize, red!75!black, above=1mm of dpd.north] {atualiza $\theta$};
+    \node[font=\scriptsize, blue!60!black, below=0mm of pa.south, xshift=2mm, anchor=north west] {$\phi$ fixo};
   \end{tikzpicture}
   \vspace{4mm}
   \begin{itemize}
@@ -625,15 +607,19 @@ optimizer.step()             # atualiza so o DPD
   \end{itemize}
   \vspace{3mm}
   \centering
-  \begin{tikzpicture}[node distance=8mm]
+  \begin{tikzpicture}[
+      node distance=8mm,
+      blk/.style={draw, rounded corners, minimum height=0.9cm, align=center, font=\small},
+      seta/.style={-{Stealth[length=2.5mm]}, thick}
+    ]
     \node (x) {$x[n-W_d+1 \ldots n]$};
-    \node[nblock, fill=cblue, text=white, right=of x] (f) {\texttt{PaLSTM} $f_\theta$\\{\scriptsize (\texttt{fc} = 0 no início)}};
-    \node[draw, circle, thick, right=of f, inner sep=1pt] (s) {$+$};
+    \node[blk, fill=green!15, right=of x] (f) {\texttt{PaLSTM} $f_\theta$\\{\scriptsize (\texttt{fc} = 0 no início)}};
+    \node[draw, circle, right=of f, inner sep=1pt] (s) {$+$};
     \node[right=of s] (u) {$u[n]$};
-    \draw[sig] (x) -- (f);
-    \draw[sig] (f) -- (s);
-    \draw[sig] (s) -- (u);
-    \draw[sig] (x.south) -- ++(0,-0.6) -| node[pos=0.25, below, font=\scriptsize]{$x[n]$ (identidade)} (s.south);
+    \draw[seta] (x) -- (f);
+    \draw[seta] (f) -- (s);
+    \draw[seta] (s) -- (u);
+    \draw[seta] (x.south) -- ++(0,-0.6) -| node[pos=0.25, below, font=\scriptsize]{$x[n]$ (identidade)} (s.south);
   \end{tikzpicture}
 \end{frame}
 
@@ -642,23 +628,23 @@ optimizer.step()             # atualiza so o DPD
     \begin{column}{0.58\textwidth}
       \centering
       \resizebox{\linewidth}{!}{%
-      \begin{tikzpicture}[x=1.05cm, y=1cm, nodes={font=\scriptsize}]
+      \begin{tikzpicture}[x=1.05cm, y=1cm, font=\scriptsize]
         % amostras de x (exemplo W_d = 3, W_p = 3)
         \foreach \i/\lbl in {0/{n-4},1/{n-3},2/{n-2},3/{n-1},4/{n}} {
-          \draw[fill=cgray!15] (\i-0.45,0) rectangle (\i+0.45,0.6);
+          \draw[fill=gray!10] (\i-0.45,0) rectangle (\i+0.45,0.6);
           \node at (\i,0.3) {$x[\lbl]$};
         }
         % sub-janelas do DPD
         \foreach \k/\lbl in {0/{n-2},1/{n-1},2/{n}} {
-          \draw[fill=cblue!20, rounded corners=2pt] (\k-0.45,-0.55-0.55*\k) rectangle (\k+2.45,-0.15-0.55*\k);
+          \draw[fill=green!15, rounded corners=2pt] (\k-0.45,-0.55-0.55*\k) rectangle (\k+2.45,-0.15-0.55*\k);
           \node at (\k+1,-0.35-0.55*\k) {DPD};
-          \draw[-{Latex[length=1.5mm]}] (\k+2.45,-0.35-0.55*\k) -- (5.3,-0.35-0.55*\k);
+          \draw[-{Stealth[length=1.5mm]}] (\k+2.45,-0.35-0.55*\k) -- (5.3,-0.35-0.55*\k);
           \node[anchor=west] at (5.3,-0.35-0.55*\k) {$u[\lbl]$};
         }
         \draw[decorate, decoration={brace, amplitude=4pt}] (6.25,-0.2) -- (6.25,-1.65);
-        \draw[fill=cred!20, rounded corners] (6.55,-1.3) rectangle (8.15,-0.55);
+        \draw[fill=blue!10, rounded corners] (6.55,-1.3) rectangle (8.15,-0.55);
         \node[align=center] at (7.35,-0.93) {LSTM\\do PA};
-        \draw[-{Latex[length=1.5mm]}] (8.15,-0.93) -- (8.6,-0.93) node[right] {$\hat y[n]$};
+        \draw[-{Stealth[length=1.5mm]}] (8.15,-0.93) -- (8.6,-0.93) node[right] {$\hat y[n]$};
         \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (-0.45,-2.0) -- (4.45,-2.0)
           node[midway, below=4pt] {$W_d + W_p - 1$ amostras de $x$};
       \end{tikzpicture}%
@@ -686,7 +672,7 @@ optimizer.step()             # atualiza so o DPD
         \small
         \begin{tabular}{@{}ll@{}}
           \toprule
-          \textbf{Hiperparâmetro} & \textbf{Valores} \\
+          Hiperparâmetro & Valores \\
           \midrule
           Janela do DPD $W_d$ & 1, 5, 10 \\
           \texttt{hidden\_size} & 8, 16, 32 \\
@@ -736,7 +722,7 @@ optimizer.step()             # atualiza so o DPD
         \small
         \begin{tabular}{@{}lrr@{}}
           \toprule
-          & \textbf{Sem DPD} & \textbf{Com DPD} \\
+          & Sem DPD & Com DPD \\
           \midrule
           NMSE (dB) & \NoDPDnmse & \DPDnmse \\
           EVM (\%) & \NoDPDevm & \DPDevm \\
@@ -804,9 +790,10 @@ optimizer.step()             # atualiza so o DPD
   \end{itemize}
 \end{frame}
 
-% ---------------------------------------------------------------------------
-% Ultimo slide
-% ---------------------------------------------------------------------------
-\slidetitulo
+\begin{frame}
+  \centering
+  \Huge Obrigado!\\[4mm]
+  \normalsize Perguntas?
+\end{frame}
 
 \end{document}
