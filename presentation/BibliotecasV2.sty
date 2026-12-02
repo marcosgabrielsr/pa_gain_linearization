@@ -1,0 +1,277 @@
+%Documento criado por Guilherme Augusto Defalque.
+%Documento alterado por Laura Barauna Ludgero em 2024.
+%Documento atualizado e expandido com configurações adicionais, por Isaac Kosloski OLiveira, em 2025.
+
+% Bibliotecas.sty
+\ProvidesPackage{Bibliotecas}[2025/12/03 v2.0 Pacote de bibliotecas para TCC]
+
+% --- Pacotes Fundamentais e de Idioma ---
+\usepackage[english,brazilian]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+% --- Pacotes para Cores (ANTES do Beamer) ---
+\usepackage{xcolor}
+
+% --- Pacotes Beamer e Aparência ---
+\usepackage{beamerthemeshadow}
+\usetheme{default}
+\usecolortheme{default}
+\setbeamerfont{frametitle}{size=\normalsize}
+\setbeamerfont{title}{size=\normalsize}
+\beamertemplatenavigationsymbolsempty
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamercovered{highly dynamic}
+\setbeamertemplate{caption}[numbered]
+
+% --- Pacotes para Matemática e Símbolos ---
+\usepackage{amssymb} % diversos simbolos matematicos
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{latexsym}
+\usepackage{nicefrac}
+\usepackage[separate-uncertainty=true]{siunitx}
+
+% --- Pacotes para Imagens e Gráficos ---
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{natbib}
+\usepackage[center]{caption}
+\usepackage{subcaption}
+\usepackage{multicol}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{multirow}
+
+% --- Pacotes para TikZ e Diagramas ---
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning, calc, arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- Pacotes para Listas e Enumeração ---
+\usepackage[shortlabels]{enumitem}
+\usepackage{enumerate}
+
+% --- Pacotes para Algoritmos ---
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+% --- Pacotes para Citações e Bibliografia ---
+\usepackage{cite}
+
+% --- Outros Pacotes Úteis ---
+\usepackage{textcomp}
+\usepackage{gensymb}
+\usepackage{microtype}
+\usepackage{lscape}
+\usepackage{verbatim}
+\usepackage{lipsum}
+\usepackage{framed} % utilizado para codigo fonte
+\usepackage{comment}
+
+% --- Proteção contra loops infinitos em listas ---
+\makeatletter
+% Proteção para enumerate
+\@ifundefined{labelenumi}{\def\labelenumi{\theenumi.}}{}
+\@ifundefined{labelenumii}{\def\labelenumii{(\theenumii)}}{}
+\@ifundefined{labelenumiii}{\def\labelenumiii{\alph{enumiii})}}{}
+\@ifundefined{labelenumiv}{\def\labelenumiv{\roman{enumiv}.}}{}
+
+% Proteção para itemize
+\@ifundefined{labelitemi}{\def\labelitemi{$\bullet$}}{}
+\@ifundefined{labelitemii}{\def\labelitemii{$\circ$}}{}
+\@ifundefined{labelitemiii}{\def\labelitemiii{$\triangleright$}}{}
+\@ifundefined{labelitemiv}{\def\labelitemiv{$\cdot$}}{}
+\makeatother
+
+% --- Comandos e Configurações Específicas ---
+\newcounter{saveenumi}
+\newcommand{\seti}{\setcounter{saveenumi}{\value{enumi}}}
+\newcommand{\conti}{\setcounter{enumi}{\value{saveenumi}}}
+\resetcounteronoverlays{saveenumi}
+
+\pdfstringdefDisableCommands{%
+  \def\\{}%
+  \def\texttt#1{<#1>}%
+}
+
+\setbeamerfont{footnote}{size=\tiny}
+
+% --- Configurações de Gráficos ---
+\DeclareGraphicsExtensions{.pdf,.jpg,.png}
+\graphicspath{{./figuras/}{./Imagens/logos/}{./images/}{./figs/}}
+
+% --- Logotipo no canto inferior direito ---
+\setlength{\TPHorizModule}{1mm}
+\setlength{\TPVertModule}{1mm}
+\newcommand{\MyLogo}{%
+    % Este comando está vazio. Se for para incluir uma imagem,
+    % o \includegraphics deve vir aqui.
+}
+
+% --- Comando para semitransparência ---
+\newcommand{\semitransp}[2][50]{\color{fg!#1}#2}
+
+% --- Comandos para Algoritmos ---
+\newcommand\algorithmicinput{\textbf{INPUT:}}
+\newcommand\INPUT{\item[\algorithmicinput]}
+\newcommand\algorithmicoutput{\textbf{OUTPUT:}}
+\newcommand\OUTPUT{\item[\algorithmicoutput]}
+
+% ====================================================================
+% DEFINIÇÃO DE CORES
+% ====================================================================
+
+% --- Cores Básicas ---
+\definecolor{light}{rgb}{0.9, 0.9, 0.9}
+\def\light#1{{\color{light}#1}}
+\definecolor{myblue}{RGB}{10, 5, 1}
+\definecolor{shadecolor}{named}{LightGray}
+
+% --- Cores Primárias ---
+\definecolor{airforceblue}{rgb}{0.36, 0.54, 0.86}
+\definecolor{airforcegreen}{rgb}{0.36, 0.54, 0.4}
+\definecolor{amber}{rgb}{0.9, 0.5, 0.0}
+\definecolor{compblue}{rgb}{.74, 1.49, 2.47}
+\definecolor{amaranth}{rgb}{0.9, 0.17, 0.31}
+\definecolor{darkpurple}{RGB}{116, 105, 182}
+
+% --- Cores Pastel ---
+\definecolor{pastelpeach}{RGB}{244,191,191}
+\definecolor{pastelpeach2}{RGB}{255, 230, 230}
+\definecolor{pastelblue}{RGB}{140,192,222}
+\definecolor{pastelblue1}{RGB}{160, 222, 255}
+\definecolor{pastelorange}{RGB}{255,217,192}
+\definecolor{pastelyellow}{RGB}{250,240,222}
+\definecolor{pastelpurple}{RGB}{225, 175, 209}
+\definecolor{pastelpurple1}{RGB}{173, 136, 198}
+\definecolor{pastelgreen}{RGB}{170, 215, 217}
+\definecolor{airforceblue2}{RGB}{162, 216, 252}
+
+% --- Cores UFMS ---
+\definecolor{UFMSBlue}{RGB}{0,51,102}
+\definecolor{UFMSblue}{RGB}{3, 125, 175}
+\definecolor{UFMSblue1}{RGB}{8, 78, 104}
+
+% --- Cores para Fluxogramas ---
+\definecolor{grey0}{HTML}{F1F1F6}
+\definecolor{purple0}{HTML}{3A276A}
+\definecolor{purple1}{HTML}{7047A3}
+\definecolor{purple2}{HTML}{553C8B}
+\definecolor{purple3}{HTML}{9EA9F0}
+\definecolor{purple4}{HTML}{CCC1FF}
+\definecolor{purple5}{HTML}{756AB6}
+\definecolor{purple6}{HTML}{AC87C5}
+\definecolor{purple7}{HTML}{E0AED0}
+\definecolor{purple8}{HTML}{BE9FE1}
+\definecolor{purple9}{HTML}{C9B6E4}
+\definecolor{purple10}{HTML}{E1CCEC}
+\definecolor{purple11}{HTML}{C295D8}
+\definecolor{purple12}{HTML}{E4A3D4}
+
+% ====================================================================
+% CONFIGURAÇÕES DO BEAMER (cores do tema)
+% ====================================================================
+
+\setbeamercolor{structure}{fg=UFMSBlue}
+\setbeamercolor{title}{fg=white,bg=UFMSBlue}
+\setbeamercolor{frametitle}{fg=white,bg=UFMSBlue}
+
+% ====================================================================
+% ESTILOS TIKZ - FLUXOGRAMAS
+% ====================================================================
+
+\tikzstyle{startstop}=[rectangle, rounded corners, minimum width=3cm, 
+minimum height=1cm, text centered, draw=black, text=white, fill=purple7]
+
+\tikzstyle{io}=[trapezium, trapezium stretches=true, trapezium left angle=70, 
+trapezium right angle=110, minimum width=3cm, minimum height=1cm, 
+text centered, text=white, draw=black, fill=purple5]
+
+\tikzstyle{process}=[rectangle, minimum width=3cm, minimum height=1cm, 
+text centered, text width=4cm, text=white, draw=black, fill=purple6]
+
+\tikzstyle{decision}=[diamond, minimum width=3cm, minimum height=1cm, 
+text centered, text width=2cm, draw=black, text=white, fill=purple9]
+
+\tikzstyle{arrow}=[thick,->,>=stealth]
+
+% ====================================================================
+% ESTILOS TIKZ - DIAGRAMAS DE BLOCOS
+% ====================================================================
+
+\tikzstyle{block}=[draw, fill=white, rectangle, minimum height=3em, minimum width=3em]
+\tikzstyle{sum}=[draw, fill=white, circle, node distance=1cm]
+\tikzstyle{input}=[coordinate]
+\tikzstyle{output}=[coordinate]
+\tikzstyle{pinstyle}=[pin edge={to-,thin,black}]
+
+% ====================================================================
+% ESTILOS TIKZ - CONFIGURAÇÕES GERAIS
+% ====================================================================
+
+\tikzstyle{every node}=[font=\small]
+\tikzstyle{every path}=[line width=0.5pt,line cap=round,line join=round]
+
+% ====================================================================
+% ESTILOS TIKZ - CVRP (Problema de Roteamento)
+% ====================================================================
+
+\tikzstyle{depot}=[rectangle, draw=amaranth, fill=pastelpeach2, thick, minimum size=8mm]
+\tikzstyle{customer}=[circle, draw=airforceblue, fill=airforceblue2, thick, minimum size=6mm]
+\tikzstyle{route1}=[thick, color=airforcegreen]
+\tikzstyle{route2}=[thick, color=pastelpurple]
+\tikzstyle{route3}=[thick, color=pastelorange]
+
+% ====================================================================
+% ====================================================================
+% CONFIGURAÇÕES DA APRESENTAÇÃO PA (NARX + GA) — Isaac Kosloski, 2025
+% Cores, estilos e comandos usados pelos slides de identificação/
+% linearização do PA. Não sobrescrevem os estilos já existentes acima
+% (em particular, mantêm o 'block' dos diagramas de blocos intacto).
+% ====================================================================
+% ====================================================================
+
+% --- Pacotes extras usados pela apresentação ---
+\usepackage{appendixnumberbeamer}
+\usetikzlibrary{backgrounds, fit}
+
+% --- Paleta da apresentação PA ---
+\definecolor{cblue}{HTML}{3B7DD8}
+\definecolor{cred}{HTML}{C0392B}
+\definecolor{cgreen}{HTML}{2E8B57}
+\definecolor{corange}{HTML}{E8833A}
+\definecolor{cgray}{HTML}{6B6B6B}
+
+% --- Coloração da equação NARX (offset / autorregressivo / não-linear) ---
+\newcommand{\offsetcol}[1]{\textcolor{cgray}{#1}}
+\newcommand{\arcol}[1]{\textcolor{cblue}{#1}}
+\newcommand{\nlcol}[1]{\textcolor{cred}{#1}}
+
+% --- Estilos TikZ da apresentação PA (nomes próprios para não colidir) ---
+\tikzset{
+  sig/.style={-{Latex[length=2mm]}, thick},
+  nblock/.style={draw, rounded corners, thick, align=center, font=\small,
+                 minimum height=1cm, minimum width=2cm},
+  nmod/.style={draw, rounded corners, thick, fill=cblue!8, align=center,
+               font=\scriptsize, minimum width=2.6cm, minimum height=0.9cm},
+}
+
+% --- Estilos pgfplots da apresentação PA ---
+\pgfplotsset{
+  scatterstyle/.style={only marks, mark=*, mark size=0.45pt},
+  myaxis/.style={width=\linewidth, height=4.2cm, grid=both,
+                 grid style={gray!20}, tick label style={font=\tiny},
+                 label style={font=\scriptsize},
+                 title style={font=\scriptsize\bfseries},
+                 legend style={font=\tiny}},
+}
+
+\endinput

@@ -1,0 +1,812 @@
+% Apresentacao: modelo LSTM do PA (APA_200MHz), ganho linear e DPD por aprendizado direto
+% Estilo: BibliotecasV2.sty do grupo (mesmo da apresentacao "Sistema 6G - VARMAX + GA")
+% Compilar: pdflatex apresentacao.tex (duas vezes, por causa do sumario)
+%
+% O que preencher (resultados que estao so na maquina do orientador):
+%   1) os numeros marcados com \preencher{...} na secao "Numeros a preencher" logo abaixo
+%   2) as figuras ausentes em figs/ (aparecem como caixas tracejadas ate existirem).
+%      Os notebooks ja as salvam com estes nomes; basta copiar para figs/:
+%        results/APA_200MHz/imagens/teste/lstm_comparison.png, lstm_psd.png   (grid_search_lstm.ipynb)
+%        results/APA_200MHz/dpd/imagens/teste/pa_extrapolation.png, dpd_amam_ampm.png,
+%            dpd_gain.png, dpd_psd.png, dpd_characteristic.png                 (dpd_lstm.ipynb)
+%        results/APA_200MHz/dpd/imagens/treino_validacao/dpd_history.png        (dpd_lstm.ipynb)
+%   As figuras do ganho linear ja estao em figs/ (extraidas do apa_linear_gain.ipynb).
+
+\documentclass[aspectratio=169, table, usenames, svgnames, dvipsnames, 10pt]{beamer}
+
+% Bibliotecas, cores (UFMSBlue, cblue, cred, cgreen, corange, cgray) e estilos TikZ (nblock, sig) do grupo
+\usepackage{BibliotecasV2}
+
+\usepackage{bm}
+\usepackage{listings}
+\usetikzlibrary{decorations.pathreplacing}
+
+\setbeamerfont{frametitle}{size=\normalsize, series=\bfseries}
+
+% ---------------------------------------------------------------------------
+% Utilitarios
+% ---------------------------------------------------------------------------
+\newcommand{\preencher}[1]{\textcolor{cred}{\textbf{[#1]}}}
+
+% \figura{arquivo}{largura}: inclui a figura se existir; senao, desenha uma caixa com o nome
+\newcommand{\figura}[2]{%
+  \IfFileExists{figs/#1}{%
+    \includegraphics[width=#2]{figs/#1}%
+  }{%
+    \fbox{\parbox[c][0.45\textheight][c]{#2}{\centering\color{cred}\footnotesize
+      Figura pendente:\\ \texttt{figs/\detokenize{#1}}}}%
+  }%
+}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{UFMSBlue}\bfseries,
+  commentstyle=\color{cgreen},
+  stringstyle=\color{corange},
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{cgray!50},
+  language=Python,
+  columns=fullflexible,
+}
+
+\newcommand{\conj}[1]{#1^{*}}
+
+% Slide de titulo com os logos (usado na abertura e no encerramento)
+\newcommand{\slidetitulo}{%
+  \begin{frame}[plain]
+    \titlepage
+    \begin{textblock}{}(53, 73)
+      \includegraphics[width=5.5cm]{Imagens/logos/logo-PPGEE-v2-1.png}
+    \end{textblock}
+    \begin{textblock}{}(3, 74)
+      \includegraphics[width=1.2cm]{Imagens/logos/Carleton.eps}
+    \end{textblock}
+    \begin{textblock}{}(144, 74)
+      \includegraphics[width=1cm]{Imagens/logos/ufms.eps}
+    \end{textblock}
+    \addtocounter{framenumber}{-1}
+  \end{frame}%
+}
+
+% ---------------------------------------------------------------------------
+% Numeros a preencher (resultados da maquina do orientador)
+% ---------------------------------------------------------------------------
+% Melhor LSTM do PA (results/APA_200MHz/best_params.json)
+\newcommand{\PAws}{\preencher{ws}}
+\newcommand{\PAhs}{\preencher{hs}}
+\newcommand{\PAnl}{\preencher{nl}}
+\newcommand{\PAdr}{\preencher{dr}}
+\newcommand{\PAbs}{\preencher{bs}}
+\newcommand{\PAvalevm}{\preencher{val EVM}}
+% Melhor LSTM do PA no conjunto de teste (grid_search_lstm.ipynb, celula de metricas)
+\newcommand{\PAevm}{\preencher{EVM}}
+\newcommand{\PAnmse}{\preencher{NMSE}}
+\newcommand{\PAacepr}{\preencher{ACEPR}}
+\newcommand{\PArsq}{\preencher{R2}}
+\newcommand{\PArmse}{\preencher{RMSE}}
+% Melhor DPD (results/APA_200MHz/dpd/best_params.json)
+\newcommand{\DPDws}{\preencher{ws}}
+\newcommand{\DPDhs}{\preencher{hs}}
+\newcommand{\DPDnl}{\preencher{nl}}
+\newcommand{\DPDlr}{\preencher{lr}}
+\newcommand{\DPDvalnmse}{\preencher{val NMSE}}
+% Teste: sem DPD x com DPD, contra o alvo G x (dpd_lstm.ipynb, Etapa 4)
+\newcommand{\NoDPDnmse}{\preencher{NMSE}}
+\newcommand{\NoDPDevm}{\preencher{EVM}}
+\newcommand{\NoDPDacepr}{\preencher{ACEPR}}
+\newcommand{\DPDnmse}{\preencher{NMSE}}
+\newcommand{\DPDevm}{\preencher{EVM}}
+\newcommand{\DPDacepr}{\preencher{ACEPR}}
+\newcommand{\DPDmaxu}{\preencher{max|u|}}
+
+% ---------------------------------------------------------------------------
+% Primeiro slide
+% ---------------------------------------------------------------------------
+\title{\textbf{Sistema 6G -- Pré-Distorsor Digital com uso de Inteligência Artificial: modelagem de PA com LSTM e DPD por aprendizado direto}}
+\subtitle{Dataset APA\_200MHz (OpenDPD)}
+
+\author[Grupo de Pesquisa]{\scriptsize
+    Grupo de Pesquisa em Telecomunicações Avançadas}
+
+\institute{\\[0.5mm]
+Prof. Dr. Guilherme Augusto Defalque \\
+Prof. Dr. Edson Batista \\
+Prof. Dr. Bruno Sereni \\
+Marcos Gabriel
+}
+
+\date{\tiny \today}
+
+\begin{document}
+
+\slidetitulo
+
+% Rodape: linha + numero do slide (como no modelo do grupo)
+\setbeamertemplate{footline}{\hrule \MyLogo}
+\setbeamertemplate{navigation symbols}{\large {\insertframenumber}}
+
+\begin{frame}[allowframebreaks]
+  \frametitle{Sumário}
+  \hspace*{+4.0em}
+  \footnotesize{\tableofcontents[hideallsubsections]}
+\end{frame}
+
+% ===========================================================================
+\section{Contexto}
+% ===========================================================================
+
+\begin{frame}{Problema}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item O amplificador de potência (PA) é \textbf{não linear}: perto do pico, o ganho \textbf{comprime} (AM/AM) e a fase gira (AM/PM).
+        \item Com banda larga, o PA também tem \textbf{memória}: a saída depende de amostras passadas.
+        \item A distorção espalha potência para os \textbf{canais adjacentes}.
+        \item \textbf{DPD} (pré-distorção digital): um bloco antes do PA que faz o conjunto se comportar como um ganho linear:
+      \end{itemize}
+      \[
+        \mathrm{PA}\big(\mathrm{DPD}(x)\big) \approx G\,x
+      \]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \figura{amam_lin.png}{\linewidth}\\[-1mm]
+      {\scriptsize AM/AM do APA\_200MHz: compressão perto de $|x|=1$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roteiro do trabalho}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+      node distance=6mm,
+      etapa/.style={nblock, fill=cblue!10, draw=UFMSBlue, minimum width=3.1cm, minimum height=1.2cm}
+    ]
+    \node[etapa] (a) {\textbf{1. Modelo do PA}\\LSTM (gêmeo digital)};
+    \node[etapa, right=of a] (b) {\textbf{2. Grid search}\\hiperparâmetros};
+    \node[etapa, right=of b] (c) {\textbf{3. Ganho linear} $G$\\mínimos quadrados};
+    \node[etapa, right=of c, fill=cblue, text=white] (d) {\textbf{4. DPD}\\LSTM treinada\\através do gêmeo};
+    \draw[sig] (a) -- (b);
+    \draw[sig] (b) -- (c);
+    \draw[sig] (c) -- (d);
+  \end{tikzpicture}%
+  }
+  \vspace{6mm}
+  \begin{itemize}
+    \item As etapas 1--2 dão um modelo \textbf{diferenciável} do PA.
+    \item A etapa 3 define o \textbf{alvo} do DPD: $G\,x$.
+    \item A etapa 4 usa os dois: o DPD aprende por \textit{backpropagation} através da LSTM do PA \textbf{congelada}.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Dataset: APA\_200MHz (OpenDPD)}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          Sinal & LTE, 5 portadoras de 20\,MHz \\
+          Banda & 200\,MHz \\
+          Modulação & 256QAM (OFDM) \\
+          PAPR & 10\,dB \\
+          Amostragem & $f_s = 983{,}04$\,MHz \\
+          Amostras & 98.304 (I/Q de entrada e saída) \\
+          Split oficial & 58.980 / 19.662 / 19.662 \\
+          Escala & normalizada: $\max|x| = \max|y| = 1$ \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \item Dados em \textbf{ordem temporal}: amostras vizinhas são correlacionadas $\Rightarrow$ a memória do PA está nos dados.
+        \item Split oficial, sem embaralhar: resultados comparáveis aos do OpenDPD.
+        \item I e Q passam por um \texttt{StandardScaler} ajustado \textbf{só no treino}.
+      \end{itemize}
+      \vspace{2mm}
+      {\scriptsize Y.~Wu \textit{et al.}, ``OpenDPD'', ISCAS 2024.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{Modelo do PA com LSTM}
+% ===========================================================================
+
+\begin{frame}{Por que uma LSTM?}
+  \begin{itemize}
+    \item O PA com memória é um sistema dinâmico: $y[n] = \mathcal{F}\big(x[n], x[n-1], \dots, x[n-W+1]\big)$.
+    \item Uma rede recorrente processa a janela em ordem e guarda um \textbf{estado}; a LSTM controla, com portas, o que entra, o que fica e o que sai desse estado.
+  \end{itemize}
+  \vspace{2mm}
+  \textbf{Célula LSTM} (entrada $\mathbf{x}_t = [I_t,\, Q_t]$ normalizado):
+  \begin{align*}
+    \mathbf{i}_t &= \sigma(\mathbf{W}_i\mathbf{x}_t + \mathbf{U}_i\mathbf{h}_{t-1} + \mathbf{b}_i) &
+    \mathbf{f}_t &= \sigma(\mathbf{W}_f\mathbf{x}_t + \mathbf{U}_f\mathbf{h}_{t-1} + \mathbf{b}_f) \\
+    \mathbf{o}_t &= \sigma(\mathbf{W}_o\mathbf{x}_t + \mathbf{U}_o\mathbf{h}_{t-1} + \mathbf{b}_o) &
+    \mathbf{g}_t &= \tanh(\mathbf{W}_g\mathbf{x}_t + \mathbf{U}_g\mathbf{h}_{t-1} + \mathbf{b}_g) \\
+    \mathbf{c}_t &= \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \mathbf{g}_t &
+    \mathbf{h}_t &= \mathbf{o}_t \odot \tanh(\mathbf{c}_t)
+  \end{align*}
+  \begin{itemize}
+    \item $\mathbf{i}$, $\mathbf{f}$, $\mathbf{o}$: portas de entrada, esquecimento e saída; $\mathbf{c}$: memória da célula; $\mathbf{h}$: estado oculto, de dimensão $H$ (\texttt{hidden\_size}).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Arquitetura \texttt{PaLSTM}}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=7mm]
+    \node[nblock, fill=cgray!15, minimum width=2.6cm] (in) {Janela de entrada\\$(W \times 2)$\\$x[n-W+1\ldots n]$};
+    \node[nblock, fill=cblue!15, right=of in, minimum width=2.4cm] (l1) {LSTM\\camada 1\\($H$)};
+    \node[right=4mm of l1] (dots) {$\cdots$};
+    \node[nblock, fill=cblue!15, right=4mm of dots, minimum width=2.4cm] (lL) {LSTM\\camada $L$\\($H$)};
+    \node[nblock, fill=corange!20, right=of lL, minimum width=2.2cm] (fc) {Linear\\$H \to 2$};
+    \node[right=of fc, align=center] (out) {$\hat y[n]$\\$[\hat I,\,\hat Q]$};
+    \draw[sig] (in) -- (l1);
+    \draw[sig] (l1) -- (dots);
+    \draw[sig] (dots) -- (lL);
+    \draw[sig] (lL) -- node[above, font=\scriptsize]{$\mathbf{h}_W$} (fc);
+    \draw[sig] (fc) -- (out);
+  \end{tikzpicture}%
+  }
+  \vspace{5mm}
+  \begin{itemize}
+    \item A janela de $W$ amostras I/Q é percorrida pela LSTM; só o \textbf{último estado} $\mathbf{h}_W$ vai para a camada linear.
+    \item Saída: a amostra $\hat y[n]$ do \textbf{último instante} da janela (modelo \textit{many-to-one}).
+    \item Estados iniciais $\mathbf{h}_0 = \mathbf{c}_0 = \mathbf{0}$ em cada janela; \textit{dropout} entre camadas (só se $L>1$).
+  \end{itemize}
+  \vspace{2mm}
+  \textbf{Janela deslizante:} janela $i$: $x[i], \dots, x[i+W-1] \;\longrightarrow\;$ alvo $y[i+W-1]$ \quad ($N-W+1$ janelas)
+\end{frame}
+
+\begin{frame}{Treinamento}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item \textbf{Loss:} MSE entre $\hat y$ e $y$ (I e Q normalizados).
+        \item \textbf{Otimizador:} Adam.
+        \item \textbf{Épocas:} até 50, com \textit{early stopping} (paciência 5) pela \textbf{EVM de validação}; guarda o melhor modelo.
+        \item Semente fixa (42): mesma ordem de lotes em todas as combinações.
+        \item Métricas calculadas no domínio original (desfazendo o \texttt{StandardScaler}).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{Métricas} ($e = y - \hat y$):
+      \begin{align*}
+        \mathrm{NMSE} &= 10\log_{10}\frac{\sum_n |e[n]|^2}{\sum_n |y[n]|^2}\ \text{(dB)}\\[1mm]
+        \mathrm{EVM} &= 100\cdot\frac{\mathrm{RMS}(e)}{\mathrm{RMS}(y)}\ (\%)\\[1mm]
+        \mathrm{ACEPR} &= 10\log_{10}\frac{\max(P_e^{\text{inf}},\,P_e^{\text{sup}})}{P_y^{\text{principal}}}\ \text{(dB)}
+      \end{align*}
+      {\footnotesize ACEPR: potência do \textbf{erro} nos canais adjacentes ($\pm$200\,MHz) relativa ao sinal no canal principal (PSD de Welch). Exige ordem temporal.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{Grid search da LSTM}
+% ===========================================================================
+
+\begin{frame}{Grid search: grade de hiperparâmetros}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          \textbf{Hiperparâmetro} & \textbf{Valores} \\
+          \midrule
+          Janela $W$ (\texttt{ws}) & 10, 20, 30 \\
+          \texttt{hidden\_size} $H$ & 2, 4, 8, 16 \\
+          Camadas $L$ & 1, 2, 3, 4, 5 \\
+          Taxa de aprendizado & 0,001 \\
+          \textit{Dropout} & 0; 0,5 \\
+          \textit{Batch size} & 128, 512, 1024 \\
+          \midrule
+          \textbf{Total} & $3\cdot4\cdot5\cdot1\cdot2\cdot3 = \mathbf{360}$ \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{itemize}
+        \item Busca exaustiva (\texttt{itertools.product}).
+        \item Critério: \textbf{menor EVM de validação} (na melhor época de cada combinação).
+        \item Cada combinação salva o histórico completo; as já feitas são \textbf{puladas} (dá para interromper e retomar).
+        \item O melhor modelo é salvo com os \textit{scalers} do treino (e exportado em \texttt{.pt2} para o MATLAB).
+        \item Treino na GPU, com as janelas montadas por \texttt{unfold} direto no \textit{device}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Melhor modelo e desempenho no teste}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \textbf{Melhor combinação}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          Janela $W$ & \PAws \\
+          $H$ & \PAhs \\
+          Camadas $L$ & \PAnl \\
+          \textit{Dropout} & \PAdr \\
+          \textit{Batch size} & \PAbs \\
+          EVM de validação & \PAvalevm\,\% \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{Conjunto de teste} (19.662 amostras)
+      \begin{table}
+        \small
+        \begin{tabular}{@{}lr@{}}
+          \toprule
+          \textbf{Métrica} & \textbf{Valor} \\
+          \midrule
+          NMSE & \PAnmse\ dB \\
+          EVM & \PAevm\,\% \\
+          ACEPR & \PAacepr\ dB \\
+          RMSE & \PArmse \\
+          $R^2$ & \PArsq \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+  \end{columns}
+  \vspace{2mm}
+  \begin{itemize}
+    \item A saída é comparada com o $y$ medido, alinhada à janela: $\hat y[k] \leftrightarrow x[k+W-1]$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Teste: medido $\times$ LSTM}
+  \centering
+  \figura{lstm_comparison.png}{0.92\textwidth}\\
+  {\scriptsize AM/AM, ganho, AM/PM, PM/PM, constelação e PSD. Azul: PA medido; laranja: LSTM. Onde o azul aparece, o modelo erra.}
+\end{frame}
+
+\begin{frame}{Teste: espectro}
+  \centering
+  \figura{lstm_psd.png}{0.8\textwidth}\\
+  {\scriptsize PSD da saída medida, da previsão e do erro. Tracejado: bordas do canal principal e dos adjacentes.}
+\end{frame}
+
+% ===========================================================================
+\section{Ganho linear por mínimos quadrados}
+% ===========================================================================
+
+\begin{frame}{Qual ganho o DPD deve impor?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item O alvo do DPD é $G\,x$: precisamos de um único $G$ complexo (magnitude \textbf{e} fase).
+        \item $G$ deve representar a \textbf{zona linear} do PA: as amostras comprimidas perto do pico puxariam o ajuste para baixo.
+        \item Os dados são normalizados (pico = 0\,dB) e o \texttt{spec.json} não traz o ganho nem o P1dB: $G$ é um ganho \textbf{normalizado}, o que basta para o DPD.
+        \item O ganho usa \textbf{todas} as 98.304 amostras (treino + validação + teste).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \figura{amam_db.png}{\linewidth}\\
+      {\scriptsize AM/AM em dB: reta de inclinação 1 na zona linear; ruído nas amplitudes baixas e compressão perto de 0\,dB.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Ganho por faixa de amplitude}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item Faixas de $|x|$ de 0,5\,dB (112 faixas). Em cada faixa $k$:
+      \end{itemize}
+      \[
+        G_k = \frac{\sum_{n\in k} y_n\,\conj{x_n}}{\sum_{n\in k} |x_n|^2}
+      \]
+      \begin{itemize}
+        \item Com memória, o mesmo $|x|$ dá saídas diferentes: a média por faixa limpa a nuvem.
+        \item Faixas com menos de 50 amostras são descartadas (ruído).
+        \item \textcolor{cred}{\textbf{Análise exploratória:}} caracteriza a compressão, mas \textbf{não} é usada no cálculo de $G$.
+      \end{itemize}
+      \vspace{1mm}
+      \begin{table}
+        \scriptsize
+        \begin{tabular}{@{}rrrr@{}}
+          \toprule
+          $|x|$ (dB) & amostras & $|G_k|$ (dB) & $\angle G_k$ ($^\circ$) \\
+          \midrule
+          $-30$ & 565 & 1,27 & 2,6 \\
+          $-20$ & 5.023 & 1,34 & 5,7 \\
+          $-10$ & 16.253 & 1,41 & 1,7 \\
+          $-6$ & 6.005 & 1,26 & $-4{,}0$ \\
+          $-2$ & 145 & 0,59 & $-12{,}3$ \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering
+      \figura{band_gain.png}{0.95\linewidth}\\
+      {\scriptsize Platô de $-24$ a $-8$\,dB; compressão acima de $-8$\,dB. A fase sai do platô antes ($\approx -15$\,dB): AM/PM forte. O P1dB não aparece nas faixas válidas.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Mínimos quadrados: reta pela origem}
+  Queremos o ganho $m$ da reta $\hat y = m\,x$ (sem intercepto) nas magnitudes $a_n = |x_n|$, $b_n = |y_n|$:
+  \[
+    E(m) = \sum_n \big(b_n - m\,a_n\big)^2
+    \qquad
+    \frac{dE}{dm} = -2\sum_n a_n\big(b_n - m\,a_n\big) = 0
+    \;\;\Longrightarrow\;\;
+    \boxed{m = \frac{\sum_n a_n b_n}{\sum_n a_n^2}}
+  \]
+  \vspace{1mm}
+  \textbf{Versão complexa} (ganho e fase): minimizar $E(G) = \sum_n |y_n - G\,x_n|^2$, com $G \in \mathbb{C}$:
+  \[
+    \frac{\partial E}{\partial \conj{G}} = -\sum_n \conj{x_n}\big(y_n - G\,x_n\big) = 0
+    \;\;\Longrightarrow\;\;
+    \boxed{G = \frac{\sum_n y_n\,\conj{x_n}}{\sum_n |x_n|^2}}
+  \]
+  Em I/Q (como no código, \texttt{get\_linear\_gain}):
+  \[
+    G_I = \frac{\sum_n (y_{I}x_{I} + y_{Q}x_{Q})}{\sum_n (x_I^2 + x_Q^2)},
+    \qquad
+    G_Q = \frac{\sum_n (y_{Q}x_{I} - y_{I}x_{Q})}{\sum_n (x_I^2 + x_Q^2)}
+  \]
+  O conjugado $\conj{x_n}$ ``alinha'' a fase de cada entrada antes de somar: é uma média de $y_n/x_n$ ponderada por $|x_n|^2$.
+\end{frame}
+
+\begin{frame}{Ajuste na zona linear: $0 < |x| < 0{,}7$}
+  \begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \figura{fit_slope.png}{\linewidth}\\
+      {\scriptsize Até $|x|\approx0{,}7$ a nuvem acompanha a reta; acima, fica abaixo dela (compressão).}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          Amostras usadas & 97.635 / 98.304 \\
+          $m$ (magnitude) & 1,1700 (1,364\,dB) \\
+          \midrule
+          $G$ & $1{,}1660 + j\,0{,}0057$ \\
+          $|G|$ & 1,1661 (1,334\,dB) \\
+          $\angle G$ & $0{,}28^\circ$ \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      \begin{itemize}
+        \footnotesize
+        \item Com todas as amostras: $|G| = 1{,}1628$ (os picos puxam para baixo).
+        \item $m > |G|$: com memória e AM/PM, os termos $y\,\conj{x}$ se cancelam parcialmente na soma complexa.
+        \item O DPD usa o $G$ \textbf{complexo}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Saída real $\times$ saída linear $G\,x$}
+  \centering
+  \figura{real_vs_linear.png}{0.6\textwidth}\\[1mm]
+  \figura{gain_deviation.png}{0.5\textwidth}\\
+  {\scriptsize Desvio $|y|_{\text{dB}} - |G\,x|_{\text{dB}}$ por nível de entrada: perto de zero na zona linear, negativo nos picos.}
+\end{frame}
+
+\begin{frame}{Consequência: o alvo passa do que o PA entrega}
+  \begin{itemize}
+    \item $|G|\cdot\max|x| = 1{,}166$, mas o maior $|y|$ medido é $1{,}0$.
+    \item Nas amostras com $|x| > 0{,}857$, o alvo $G\,x$ está \textbf{acima} da saída máxima medida: 41 de 98.304 (0,04\,\%).
+    \item Decisão: \textbf{sem back-off} e sem reduzir $G$. Nessas amostras, o DPD pede ao PA amplitudes maiores que as medidas, e a LSTM do PA responde \textbf{extrapolando}.
+    \item Por isso, no treino do DPD, monitoramos $\max|u|$ por época e a característica $|u|\times|x|$.
+  \end{itemize}
+  \vspace{2mm}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \figura{pa_extrapolation.png}{\linewidth}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      AM/AM do PA medido, da LSTM e da LSTM com $x\times1{,}3$. À direita do tracejado ($\max|x|$ do treino), a LSTM está fora dos dados: se ela não saturar, o DPD pode explorar um comportamento que o PA real não tem.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{DPD por aprendizado direto}
+% ===========================================================================
+
+\begin{frame}{A ideia: treinar o DPD através do gêmeo digital}
+  \centering
+  \begin{tikzpicture}[
+      node distance=10mm,
+      blk/.style={nblock, minimum height=1.2cm, minimum width=2.8cm},
+      grad/.style={sig, corange!90!black, dashed}
+    ]
+    \node[nblock, fill=cgray!15, minimum width=1cm] (x) {$x$};
+    \node[blk, fill=cblue, text=white, right=of x] (dpd) {\textbf{DPD} $g_\theta$\\(treinável)};
+    \node[blk, fill=cred, text=white, right=14mm of dpd] (pa) {\textbf{LSTM do PA} $f_\phi$\\(congelada)};
+    \node[right=of pa] (y) {$\hat y$};
+    \node[blk, fill=cred!10, below=12mm of pa, minimum width=4.2cm] (loss) {$\mathcal{L} = \frac{1}{N}\sum_n \big|\hat y[n] - G\,x[n]\big|^2$};
+    \node[nblock, fill=cgreen, text=white, minimum width=1.4cm, below=12mm of dpd] (g) {$\times\,G$};
+
+    \draw[sig] (x) -- (dpd);
+    \draw[sig] (dpd) -- node[above]{$u$} (pa);
+    \draw[sig] (pa) -- (y);
+    \draw[sig] (y) |- (loss);
+    \draw[sig] (x) |- (g);
+    \draw[sig] (g) -- node[above, font=\scriptsize]{$G\,x$} (loss);
+
+    \draw[grad] ([yshift=3mm]pa.north east) -- node[above, font=\scriptsize]{$\partial\mathcal{L}/\partial u$ atravessa a LSTM} ([yshift=3mm]dpd.north east);
+    \node[font=\scriptsize, text=corange!90!black, above=1mm of dpd.north] {atualiza $\theta$};
+    \node[font=\scriptsize, text=cred, below=0mm of pa.south, xshift=2mm, anchor=north west] {$\phi$ fixo};
+  \end{tikzpicture}
+  \vspace{4mm}
+  \begin{itemize}
+    \item Não sabemos qual deveria ser $u$, mas sabemos o que queremos \textbf{depois} do PA: $G\,x$.
+    \item Não dá para fazer \textit{backpropagation} pelo PA físico $\Rightarrow$ usamos a LSTM do PA (diferenciável) no lugar dele.
+    \item O treino \textbf{não usa o $y$ medido}: só $x$, $G$ e a LSTM do PA.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Congelar a LSTM do PA: o que muda no gradiente}
+  Com $u = g_\theta(x)$ e $\hat y = f_\phi(u)$, o problema é
+  \[
+    \theta^\star = \arg\min_\theta\ \frac{1}{N}\sum_n \big\| f_\phi\big(g_\theta(x_n)\big) - G\,x_n \big\|^2,
+    \qquad \phi \text{ fixo (do grid search do PA)}
+  \]
+  Pela regra da cadeia:
+  \[
+    \frac{\partial \mathcal{L}}{\partial \theta}
+    = \underbrace{\frac{\partial \mathcal{L}}{\partial \hat y}}_{\text{erro}}\;
+      \underbrace{\frac{\partial f_\phi}{\partial u}}_{\text{Jacobiano da LSTM do PA}}\;
+      \underbrace{\frac{\partial g_\theta}{\partial \theta}}_{\text{DPD}}
+  \]
+  \begin{itemize}
+    \item O gradiente \textbf{passa} pela LSTM do PA ($\partial f_\phi/\partial u$ é calculado), mas $\partial\mathcal{L}/\partial\phi$ \textbf{não} é calculado nem aplicado.
+    \item Assim, a LSTM do PA continua representando o PA medido; só o DPD se adapta a ela.
+    \item Se o PA também fosse treinado, ele ``aprenderia'' a ser linear e deixaria de representar o PA real.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Implementação: congelando o gêmeo digital}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}
+# chain.py: load_pa_twin
+pa = PaLSTM(2, hs, nl, dr)
+pa.load_state_dict(torch.load("best_model.pt"))
+
+for p in pa.parameters():
+    p.requires_grad_(False)   # congelada
+
+pa.lstm.dropout = 0.0   # dropout desligado
+pa.train()              # exigido pelo cuDNN
+scaler_x, scaler_y = storage.load_scalers()
+
+# trainer_dpd.py: so o DPD vai para o Adam
+optimizer = optim.Adam(dpd.parameters(), lr=lr)
+
+y_hat, u = cascade(dpd, pa, x_windows, wd, wp)
+loss = mse(y_hat, G_x)       # alvo G*x normalizado
+loss.backward()              # gradiente atravessa pa
+optimizer.step()             # atualiza so o DPD
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \footnotesize
+        \item \texttt{requires\_grad\_(False)}: os pesos da LSTM do PA não recebem gradiente, mas o gradiente em relação à \textbf{entrada} $u$ continua existindo.
+        \item O otimizador recebe \textbf{só} os parâmetros do DPD.
+        \item Na GPU, o \textit{backward} da LSTM do cuDNN só é permitido em \texttt{train()}. Zerar o \textit{dropout} evita que o gêmeo fique aleatório.
+        \item \textit{Scalers} do treino do PA: o DPD trabalha no espaço normalizado da \textbf{entrada} do PA (\texttt{scaler\_x}); a loss é calculada no espaço da \textbf{saída} (\texttt{scaler\_y}).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Modelo do DPD: \texttt{DpdLSTM} residual}
+  \[
+    u[n] = x[n] + f_\theta\big(x[n-W_d+1], \dots, x[n]\big)
+  \]
+  \begin{itemize}
+    \item $f_\theta$ é uma \texttt{PaLSTM} (mesma arquitetura do modelo do PA): janela de $W_d$ amostras $\to$ correção em I/Q.
+    \item \textbf{Conexão residual:} o DPD aprende só a \textbf{correção} em torno da identidade.
+    \item \textbf{Camada final iniciada em zero:} antes do treino, $f_\theta = 0 \Rightarrow u = x$. O treino parte de ``sem DPD''.
+    \item $W_d = 1$: DPD \textbf{sem memória}, usado como referência no grid.
+  \end{itemize}
+  \vspace{3mm}
+  \centering
+  \begin{tikzpicture}[node distance=8mm]
+    \node (x) {$x[n-W_d+1 \ldots n]$};
+    \node[nblock, fill=cblue, text=white, right=of x] (f) {\texttt{PaLSTM} $f_\theta$\\{\scriptsize (\texttt{fc} = 0 no início)}};
+    \node[draw, circle, thick, right=of f, inner sep=1pt] (s) {$+$};
+    \node[right=of s] (u) {$u[n]$};
+    \draw[sig] (x) -- (f);
+    \draw[sig] (f) -- (s);
+    \draw[sig] (s) -- (u);
+    \draw[sig] (x.south) -- ++(0,-0.6) -| node[pos=0.25, below, font=\scriptsize]{$x[n]$ (identidade)} (s.south);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Cascata DPD $\to$ PA com duas janelas}
+  \begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \resizebox{\linewidth}{!}{%
+      \begin{tikzpicture}[x=1.05cm, y=1cm, nodes={font=\scriptsize}]
+        % amostras de x (exemplo W_d = 3, W_p = 3)
+        \foreach \i/\lbl in {0/{n-4},1/{n-3},2/{n-2},3/{n-1},4/{n}} {
+          \draw[fill=cgray!15] (\i-0.45,0) rectangle (\i+0.45,0.6);
+          \node at (\i,0.3) {$x[\lbl]$};
+        }
+        % sub-janelas do DPD
+        \foreach \k/\lbl in {0/{n-2},1/{n-1},2/{n}} {
+          \draw[fill=cblue!20, rounded corners=2pt] (\k-0.45,-0.55-0.55*\k) rectangle (\k+2.45,-0.15-0.55*\k);
+          \node at (\k+1,-0.35-0.55*\k) {DPD};
+          \draw[-{Latex[length=1.5mm]}] (\k+2.45,-0.35-0.55*\k) -- (5.3,-0.35-0.55*\k);
+          \node[anchor=west] at (5.3,-0.35-0.55*\k) {$u[\lbl]$};
+        }
+        \draw[decorate, decoration={brace, amplitude=4pt}] (6.25,-0.2) -- (6.25,-1.65);
+        \draw[fill=cred!20, rounded corners] (6.55,-1.3) rectangle (8.15,-0.55);
+        \node[align=center] at (7.35,-0.93) {LSTM\\do PA};
+        \draw[-{Latex[length=1.5mm]}] (8.15,-0.93) -- (8.6,-0.93) node[right] {$\hat y[n]$};
+        \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (-0.45,-2.0) -- (4.45,-2.0)
+          node[midway, below=4pt] {$W_d + W_p - 1$ amostras de $x$};
+      \end{tikzpicture}%
+      }
+      {\scriptsize Exemplo com $W_d = W_p = 3$.}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{itemize}
+        \footnotesize
+        \item Para produzir \textbf{um} $\hat y[n]$, a LSTM do PA precisa de $W_p$ valores de $u$.
+        \item Cada $u$ precisa de $W_d$ valores de $x$.
+        \item Cada amostra do lote é uma janela de $x$ com $W_d + W_p - 1$ amostras, dividida (\texttt{unfold}) em $W_p$ sub-janelas.
+        \item As $B\cdot W_p$ sub-janelas passam pelo DPD de uma vez; o resultado é a janela da LSTM do PA.
+        \item Tudo é operação de tensor: o gradiente atravessa a cadeia inteira.
+        \item Alvo: $G\,x[n]$ (último instante).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Grid search do DPD}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          \textbf{Hiperparâmetro} & \textbf{Valores} \\
+          \midrule
+          Janela do DPD $W_d$ & 1, 5, 10 \\
+          \texttt{hidden\_size} & 8, 16, 32 \\
+          Camadas & 1, 2 \\
+          Taxa de aprendizado & 0,001; 0,0005 \\
+          \textit{Dropout} & 0 (fixo) \\
+          \textit{Batch size} & 128 (fixo) \\
+          \midrule
+          \textbf{Total} & \textbf{36} combinações \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item Mesma lógica do grid do PA (pula combinações feitas, semente fixa, histórico por combinação).
+        \item Critério: \textbf{menor NMSE de validação} entre $f_\phi(g_\theta(x))$ e $G\,x$.
+        \item $W_p$ é fixo (vem do melhor modelo do PA).
+        \item \textit{Dropout} 0: o alvo $G\,x$ não tem ruído de medição.
+        \item Mais caro por passo que o grid do PA: \textit{forward} e \textit{backward} passam pelo DPD \textbf{e} pela LSTM do PA.
+        \item Antes do grid, \texttt{check\_dpd.py} confere: DPD não treinado = identidade; gêmeo determinístico; cascata do treino = cascata da análise.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Resultados do DPD no teste}
+  \begin{columns}[T]
+    \begin{column}{0.4\textwidth}
+      \textbf{Melhor DPD}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          $W_d$ & \DPDws \\
+          \texttt{hidden\_size} & \DPDhs \\
+          Camadas & \DPDnl \\
+          Taxa de aprendizado & \DPDlr \\
+          NMSE de validação & \DPDvalnmse\ dB \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \textbf{Teste, contra o alvo $G\,x$}
+      \begin{table}
+        \small
+        \begin{tabular}{@{}lrr@{}}
+          \toprule
+          & \textbf{Sem DPD} & \textbf{Com DPD} \\
+          \midrule
+          NMSE (dB) & \NoDPDnmse & \DPDnmse \\
+          EVM (\%) & \NoDPDevm & \DPDevm \\
+          ACEPR (dB) & \NoDPDacepr & \DPDacepr \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      {\footnotesize $\max|u|$ no teste: \DPDmaxu\ ($\max|x| = 1$).}
+    \end{column}
+  \end{columns}
+  \vspace{3mm}
+  \begin{itemize}
+    \item Sem DPD: só a LSTM do PA; com DPD: DPD + LSTM do PA. As duas saídas são cortadas para começar em $x[W_d + W_p - 2]$ (mesmas amostras).
+    \item Um DPD que funciona \textbf{diminui} as três métricas.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Treino do melhor DPD}
+  \centering
+  \figura{dpd_history.png}{0.9\textwidth}\\
+  {\scriptsize Esquerda: NMSE de $f_\phi(g_\theta(x))$ contra $G\,x$ por época. Direita: $\max|u|$ por época; acima do tracejado ($\max|x|$ do treino), o DPD depende da extrapolação da LSTM do PA.}
+\end{frame}
+
+\begin{frame}{AM/AM, AM/PM e ganho: sem $\times$ com DPD}
+  \centering
+  \figura{dpd_amam_ampm.png}{0.85\textwidth}\\[1mm]
+  \figura{dpd_gain.png}{0.5\textwidth}\\
+  {\scriptsize Cinza: alvo $G\,x$; azul: sem DPD; laranja: com DPD. Com o DPD, o ganho $|y|/|x|$ deve ficar constante e igual a $|G|$, inclusive nos picos.}
+\end{frame}
+
+\begin{frame}{Espectro e característica do DPD}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \figura{dpd_psd.png}{\linewidth}\\
+      {\scriptsize PSD: com o DPD, a potência fora do canal principal deve cair em direção à do alvo.}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \figura{dpd_characteristic.png}{0.9\linewidth}\\
+      {\scriptsize $|u|\times|x|$: acima da diagonal, o DPD \textbf{expande} para compensar a compressão do PA.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{Conclusões e próximos passos}
+% ===========================================================================
+
+\begin{frame}{Conclusões e próximos passos}
+  \textbf{Feito}
+  \begin{itemize}
+    \item LSTM do PA do APA\_200MHz escolhida por grid search (360 combinações) e avaliada no teste com NMSE, EVM e ACEPR.
+    \item Ganho linear complexo por mínimos quadrados na zona linear: $G = 1{,}1660 + j\,0{,}0057$ ($1{,}334$\,dB, $0{,}28^\circ$).
+    \item DPD LSTM residual treinado por aprendizado direto, com o gradiente atravessando a LSTM do PA congelada.
+    \item Melhores modelos exportados em \texttt{.pt2} + \texttt{scalers.json} para o MATLAB.
+  \end{itemize}
+  \vspace{2mm}
+  \textbf{Limitações e próximos passos}
+  \begin{itemize}
+    \item O resultado vale para o \textbf{gêmeo digital}: só vale para o PA real na medida em que a LSTM representa o PA, inclusive onde extrapola.
+    \item Avaliar o efeito da fase de $G$ (o platô de baixa amplitude tem $\approx 5{,}8^\circ$).
+    \item Comparar com um DPD clássico (\textit{memory polynomial} / GMP) como \textit{baseline}.
+    \item Validar o DPD no MATLAB e, se possível, no PA real.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Ultimo slide
+% ---------------------------------------------------------------------------
+\slidetitulo
+
+\end{document}
