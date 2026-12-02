@@ -23,6 +23,13 @@ O código do DPD fica no pacote [`src/dpd/`](dpd.md). O notebook só chama as fu
 
 ---
 
+## Figuras salvas
+
+As figuras são gravadas com `save_figure` ([plots.md](plots.md#salvar-figuras-save_figurefig-path-dpi200)):
+
+- `DPD_DIR/imagens/treino_validacao/`: histórico do melhor DPD (`dpd_history.png`);
+- `DPD_DIR/imagens/teste/`: extrapolação da LSTM do PA (1.5) e os gráficos da Etapa 4 (`dpd_amam_ampm.png`, `dpd_gain.png`, `dpd_psd.png`, `dpd_characteristic.png`).
+
 ## Etapa 1 — Carregar o gêmeo digital do PA e validá-lo
 
 **Por quê:** o DPD é treinado *através* da LSTM do PA. Antes, é preciso garantir que ela foi carregada como no treino e saber como se comporta fora da faixa medida, porque o DPD vai levar a entrada do PA para lá.

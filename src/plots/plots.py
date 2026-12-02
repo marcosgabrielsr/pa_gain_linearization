@@ -8,6 +8,8 @@ Todas as funções de uma série aceitam:
     - label: nome da série na legenda (a legenda só aparece se houver label)
 """
 
+from pathlib import Path
+
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -26,6 +28,14 @@ SCATTER = dict(marker=".", ls="none", ms=3, alpha=.3, rasterized=True)
 def to_decibel(v):
     """complexo -> magnitude em dB"""
     return 20 * np.log10(np.abs(v) + EPS)
+
+
+def save_figure(fig, path, dpi=200):
+    """Salva a figura em path (PNG), criando as pastas que faltarem."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=dpi, bbox_inches="tight")
+    return path
 
 
 def _axes(ax, figsize=(10, 5)):
@@ -190,3 +200,4 @@ def plot_comparison(x, y_true, y_pred, fs=None, bw=None,
 
     fig.suptitle(title)
     plt.show()
+    return fig

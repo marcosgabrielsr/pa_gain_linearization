@@ -4,7 +4,7 @@ Funções de gráfico dos sinais do PA. Antes ficavam definidas dentro do `grid_
 
 ```python
 from plots import (plot_AM_AM, plot_gain, gain_limits, plot_AM_PM, plot_PM_PM, plot_constellation, plot_PSD,
-                   plot_comparison, COLOR_DATASET, COLOR_LSTM, COLOR_ERROR)
+                   plot_comparison, save_figure, COLOR_DATASET, COLOR_LSTM, COLOR_ERROR)
 ```
 
 ## Funções
@@ -46,6 +46,24 @@ from plots import (plot_AM_AM, plot_gain, gain_limits, plot_AM_PM, plot_PM_PM, p
 - `db=True`: os dois eixos em dB. Como log(a/b) = log a − log b, o ganho em dB é |y|_dB − |x|_dB.
 - `db=False`: eixos lineares. O denominador recebe `EPS` para evitar divisão por zero.
 - **Escala do eixo y:** nas amplitudes muito baixas, |y|/|x| é dominado pelo ruído e varia dezenas de dB, o que esticaria o eixo e achataria a compressão (~1 dB). Por isso existe o argumento `ylim` e a função auxiliar `gain_limits(x, y, db=True, q=(1, 99), margin=.1)`, que devolve os percentis 1 % e 99 % do ganho com 10 % de margem. No teste do APA, o eixo fica de −2,1 a 4,6 dB.
+
+## Salvar figuras: `save_figure(fig, path, dpi=200)`
+
+Salva a figura em PNG (`bbox_inches="tight"`) e cria as pastas que faltarem. Adicionada em 2026-12-01.
+
+- As funções sem `ax` chamam `plt.show()` e não devolvem a figura. Para salvar, crie a figura no notebook e passe o `ax`: `fig, ax = plt.subplots(...)`, `plot_...(..., ax=ax)`, `save_figure(fig, ...)`, `plt.show()`.
+- `plot_comparison` cria a própria grade, por isso agora **devolve a `fig`**. Salvar depois do `plt.show()` funciona: a figura fechada continua podendo ser gravada.
+
+### Onde os notebooks salvam
+
+| Notebook | Pasta | Arquivos |
+|---|---|---|
+| `grid_search_lstm.ipynb` | `<RUN_DIR>/imagens/treino_validacao/` | `lstm_history.png` (loss e EVM de treino × validação do melhor modelo) |
+| | `<RUN_DIR>/imagens/teste/` | `amam_*`, `ampm_*`, `pmpm_*`, `constellation_*` (`_lstm` e `_dataset`), `lstm_psd.png`, `lstm_comparison.png` |
+| `dpd_lstm.ipynb` | `results/APA_200MHz/dpd/imagens/treino_validacao/` | `dpd_history.png` |
+| | `results/APA_200MHz/dpd/imagens/teste/` | `pa_extrapolation.png`, `dpd_amam_ampm.png`, `dpd_gain.png`, `dpd_psd.png`, `dpd_characteristic.png` |
+
+No `grid_search_lstm.ipynb`, a pasta é a do `ANALYSIS_DIR` (`results/APA_200MHz/` no APA). Os nomes batem com os que a apresentação (`presentation/apresentacao.tex`) espera em `figs/`.
 
 ## Constelação: por que é uma "nuvem"
 
