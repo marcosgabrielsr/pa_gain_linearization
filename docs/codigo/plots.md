@@ -58,12 +58,40 @@ Salva a figura em PNG (`bbox_inches="tight"`) e cria as pastas que faltarem. Adi
 
 | Notebook | Pasta | Arquivos |
 |---|---|---|
-| `grid_search_lstm.ipynb` | `<RUN_DIR>/imagens/treino_validacao/` | `lstm_history.png` (loss e EVM de treino × validação do melhor modelo) |
+| `grid_search_lstm.ipynb` | `<RUN_DIR>/imagens/treino_validacao/` | `lstm_history.png` (loss e EVM de treino × validação do melhor modelo), `lstm_architecture.png` |
 | | `<RUN_DIR>/imagens/teste/` | `amam_*`, `ampm_*`, `pmpm_*`, `constellation_*` (`_lstm` e `_dataset`), `lstm_psd.png`, `lstm_comparison.png` |
-| `dpd_lstm.ipynb` | `results/APA_200MHz/dpd/imagens/treino_validacao/` | `dpd_history.png` |
+| `dpd_lstm.ipynb` | `results/APA_200MHz/dpd/imagens/treino_validacao/` | `dpd_history.png`, `dpd_architecture.png` |
 | | `results/APA_200MHz/dpd/imagens/teste/` | `pa_extrapolation.png`, `dpd_amam_ampm.png`, `dpd_gain.png`, `dpd_psd.png`, `dpd_characteristic.png` |
 
 No `grid_search_lstm.ipynb`, a pasta é a do `ANALYSIS_DIR` (`results/APA_200MHz/` no APA). Os nomes batem com os que a apresentação (`presentation/apresentacao.tex`) espera em `figs/`.
+
+## Arquitetura das LSTMs: `src/plots/architecture.py`
+
+Diagramas de blocos das redes treinadas, para a apresentação. Adicionados em 2026-12-02.
+
+```python
+from plots import plot_lstm_architecture, plot_dpd_architecture
+from lstm import count_parameters
+
+fig = plot_lstm_architecture(model, ws)   # PaLSTM: janela -> camadas LSTM -> Linear -> ŷ[n]
+fig = plot_dpd_architecture(dpd, wd)      # DpdLSTM: u[n] = x[n] + f(janela)
+```
+
+- As duas funções **devolvem a `fig`** (para o `save_figure`) e não chamam `plt.show()`.
+- O tamanho da janela (`ws`/`wd`) vem dos hiperparâmetros, porque não fica guardado no modelo. O resto (`hidden_size`, `num_layers`, dropout) é lido do próprio modelo, então a figura sempre corresponde aos pesos carregados.
+- Cada bloco mostra o número de parâmetros dele, e o título mostra o total.
+- No DPD, o somador mostra a conexão residual: a última amostra da janela, x[n], soma com a correção da rede. Ela não tem parâmetros.
+- Os rótulos das setas são as dimensões: `(ws×2)` na entrada, `(ws×hs)` entre camadas LSTM e `h[n] (hs)` na saída da última camada. Só o estado do último instante vai para a camada Linear (`out[:, -1, :]` no `PaLSTM.forward`).
+
+### `count_parameters(model)` (`src/lstm/lstm.py`)
+
+Devolve `{grupo: n}`: a LSTM separada por camada (`lstm.l0`, `lstm.l1`, …), os outros módulos inteiros (`fc`) e o `total`. No `DpdLSTM` os nomes vêm com o prefixo `f.` (`f.lstm.l0`, `f.fc`).
+
+- Conta **todos** os parâmetros, inclusive os congelados. O PA carregado por `load_pa_twin` tem `requires_grad=False`, e um filtro por `requires_grad` daria 0.
+- Conta por camada: uma camada LSTM com entrada `n_in` e `hs` unidades tem `4·hs·(n_in + hs) + 8·hs` parâmetros. São 4 portas, cada uma com pesos de entrada e recorrentes, e o PyTorch usa **dois** vetores de bias por porta (`bias_ih` e `bias_hh`). A Linear tem `hs·2 + 2`.
+- Exemplo (`hs=16`, `nl=2`): camada 1 = 1.280, camada 2 = 2.176, fc = 34, total = 3.490.
+
+Nos notebooks, a contagem é impressa logo depois de carregar o melhor modelo: em `grid_search_lstm.ipynb`, na célula seguinte a "Building Model"; em `dpd_lstm.ipynb`, na célula seguinte a "Loading the best DPD". O total do PA congelado também é impresso na seção 1.3.
 
 ## Constelação: por que é uma "nuvem"
 

@@ -25,3 +25,16 @@ class PaLSTM(nn.Module):
 
         out = self.fc(out[:, -1, :])
         return out
+
+
+def count_parameters(model):
+    # {group: n}: the LSTM split by layer ("lstm.l0", "lstm.l1", ...), the other modules whole, and "total".
+    # Counts frozen parameters too (the PA twin has requires_grad=False)
+    counts = {}
+    for name, p in model.named_parameters():
+        module, _, pname = name.rpartition(".")
+        suffix = pname.rsplit("_", 1)[-1]
+        key = f"{module}.{suffix}" if suffix[:1] == "l" and suffix[1:].isdigit() else module
+        counts[key] = counts.get(key, 0) + p.numel()
+    counts["total"] = sum(counts.values())
+    return counts
