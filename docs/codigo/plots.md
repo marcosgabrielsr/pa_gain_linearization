@@ -59,9 +59,9 @@ Salva a figura em PNG (`bbox_inches="tight"`) e cria as pastas que faltarem. Adi
 | Notebook | Pasta | Arquivos |
 |---|---|---|
 | `grid_search_lstm.ipynb` | `<RUN_DIR>/imagens/treino_validacao/` | `lstm_history.png` (loss e EVM de treino × validação do melhor modelo), `lstm_architecture.png` |
-| | `<RUN_DIR>/imagens/teste/` | `amam_*`, `ampm_*`, `pmpm_*`, `constellation_*` (`_lstm` e `_dataset`), `lstm_psd.png`, `lstm_comparison.png` |
+| | `<RUN_DIR>/imagens/teste/` | `amam_*`, `ampm_*`, `pmpm_*`, `constellation_*` (`_lstm` e `_dataset`), `lstm_psd.png`, `lstm_comparison.png`, `constellation_256qam_*` ([evm_256qam.md](evm_256qam.md)) |
 | `dpd_lstm.ipynb` | `results/APA_200MHz/dpd/imagens/treino_validacao/` | `dpd_history.png`, `dpd_architecture.png` |
-| | `results/APA_200MHz/dpd/imagens/teste/` | `pa_extrapolation.png`, `dpd_amam_ampm.png`, `dpd_gain.png`, `dpd_psd.png`, `dpd_characteristic.png` |
+| | `results/APA_200MHz/dpd/imagens/teste/` | `pa_extrapolation.png`, `dpd_amam_ampm.png`, `dpd_gain.png`, `dpd_psd.png`, `dpd_characteristic.png`, `constellation_256qam_nodpd.png`, `constellation_256qam_dpd.png` |
 
 No `grid_search_lstm.ipynb`, a pasta é a do `ANALYSIS_DIR` (`results/APA_200MHz/` no APA). Os nomes batem com os que a apresentação (`presentation/apresentacao.tex`) espera em `figs/`.
 
@@ -97,7 +97,7 @@ Nos notebooks, a contagem é impressa logo depois de carregar o melhor modelo: e
 
 `plot_constellation` mostra I × Q de cada amostra **no tempo**. Num sinal OFDM, cada amostra é a soma de centenas de subportadoras, e o resultado parece uma nuvem circular (quase gaussiana), não os 256 pontos do 256QAM.
 
-Para ver os pontos QAM, seria preciso **demodular**: sincronizar no prefixo cíclico, aplicar a FFT por símbolo e pegar as subportadoras ativas. No APA_200MHz, isso não é possível no conjunto de teste: um símbolo OFDM tem 32.768 amostras mais o prefixo cíclico, e o teste tem só 19.662 amostras.
+Para ver os pontos QAM, é preciso **demodular** (agora feito por `src/metrics/evm_256qam.py`, ver [evm_256qam.md](evm_256qam.md)): sincronizar no prefixo cíclico, aplicar a FFT por símbolo e pegar as subportadoras ativas. No APA_200MHz, isso não é possível no conjunto de teste: um símbolo OFDM tem 32.768 amostras mais o prefixo cíclico, e o teste tem só 19.662 amostras.
 
 Ainda assim, o gráfico é útil. A compressão do PA aparece como um **achatamento na borda da nuvem**, e dá para comparar visualmente o espalhamento do dataset com o da LSTM.
 

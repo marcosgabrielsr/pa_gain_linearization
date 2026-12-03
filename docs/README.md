@@ -39,7 +39,8 @@ Modelo para novos ADRs: [adr/0000-modelo.md](adr/0000-modelo.md).
 | [src/lstm/trainer_lstm.py](../src/lstm/trainer_lstm.py), [earlystopping.py](../src/lstm/earlystopping.py) | [codigo/trainer_lstm.md](codigo/trainer_lstm.md) |
 | [src/pa_model/dataset.py](../src/pa_model/dataset.py) | [codigo/dataset.md](codigo/dataset.md) |
 | [src/metrics/metrics.py](../src/metrics/metrics.py) | [codigo/metrics.md](codigo/metrics.md) |
-| [src/plots/plots.py](../src/plots/plots.py) | [codigo/plots.md](codigo/plots.md) |
+| [src/metrics/evm_256qam.py](../src/metrics/evm_256qam.py) | [codigo/evm_256qam.md](codigo/evm_256qam.md) |
+| [src/plots/plots.py](../src/plots/plots.py), [architecture.py](../src/plots/architecture.py) | [codigo/plots.md](codigo/plots.md) |
 | [notebooks/apa_linear_gain.ipynb](../notebooks/apa_linear_gain.ipynb) | [codigo/apa_linear_gain.md](codigo/apa_linear_gain.md) |
 | [src/lstm/results_storage.py](../src/lstm/results_storage.py) | [codigo/results_storage.md](codigo/results_storage.md) |
 | [src/dpd/](../src/dpd/), [scripts/check_dpd.py](../scripts/check_dpd.py) | [codigo/dpd.md](codigo/dpd.md), [codigo/dpd_lstm.md](codigo/dpd_lstm.md#scriptscheck_dpdpy) |

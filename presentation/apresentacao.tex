@@ -9,7 +9,11 @@
 %        results/APA_200MHz/dpd/imagens/teste/pa_extrapolation.png, dpd_amam_ampm.png,
 %            dpd_gain.png, dpd_psd.png, dpd_characteristic.png                 (dpd_lstm.ipynb)
 %        results/APA_200MHz/dpd/imagens/treino_validacao/dpd_history.png        (dpd_lstm.ipynb)
-%   As figuras do ganho linear ja estao em figs/ (extraidas do apa_linear_gain.ipynb).
+%        results/APA_200MHz/imagens/teste/constellation_256qam_lstm.png          (grid_search_lstm.ipynb, secao 5)
+%        results/APA_200MHz/dpd/imagens/teste/constellation_256qam_nodpd.png,
+%            constellation_256qam_dpd.png                                      (dpd_lstm.ipynb, ultima celula)
+%   As figuras do ganho linear ja estao em figs/ (extraidas do apa_linear_gain.ipynb), assim como
+%   constellation_256qam_measured.png (so depende dos dados medidos).
 
 \documentclass[aspectratio=169,10pt]{beamer}
 
@@ -94,14 +98,15 @@
 \newcommand{\DPDmaxu}{1,215}
 
 % ---------------------------------------------------------------------------
-\title[Linearização do PA com LSTM]{Modelagem de PA com LSTM e\\Pré-distorção Digital por Aprendizado Direto}
+\title[Caracterização do PA com LSTM]{Modelagem de PA  e
+Pré-distorção Digital com LSTM\\por Aprendizado Direto}
 \subtitle{Dataset APA\_200MHz (OpenDPD)}
 \author[Grupo de Pesquisa]{Grupo de Pesquisa em Telecomunicações Avançadas}
 \institute[FACOM]{\small
-  Prof. Dr. Guilherme Augusto Defalque \\
   Marcos Gabriel da Silva Rocha \\
   Isaac Kosloski Oliveira \\
-  Daniel Silva Longo
+  Daniel Silva Longo \\
+   Prof. Dr. Guilherme Augusto Defalque
 }
 \date{\today}
 
@@ -220,7 +225,7 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Arquitetura \texttt{PaLSTM}}
+\begin{frame}{Arquitetura \texttt{PA-LSTM}}
   \centering
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[
@@ -368,6 +373,36 @@
   {\scriptsize PSD da saída medida, da previsão e do erro. Tracejado: bordas do canal principal e dos adjacentes.}
 \end{frame}
 
+\begin{frame}{Constelação 256-QAM: como é obtida}
+  \begin{itemize}
+    \footnotesize
+    \item No tempo, cada amostra OFDM soma centenas de subportadoras: a constelação I/Q vira uma ``nuvem''. Para ver os pontos 256-QAM é preciso \textbf{demodular} (\texttt{src/metrics/evm\_256qam.py}).
+    \item Demodulação, feita com a \textbf{entrada} $x$ como referência de tempo:
+      \begin{enumerate}
+        \footnotesize
+        \item isolar cada uma das 5 portadoras LTE de 20\,MHz;
+        \item localizar os símbolos OFDM pela correlação do prefixo cíclico;
+        \item FFT de 32.768 pontos por símbolo $\Rightarrow$ 1.200 subportadoras de dados. Cada par (portadora, símbolo) é um \textbf{bloco};
+        \item levar a entrada para a grade (escala e rotação) e dividir a saída pelo seu ganho complexo em cada bloco.
+      \end{enumerate}
+    \item \textbf{Duas EVMs:} contra a \textbf{entrada} (as subportadoras de $x$: referência conhecida) e contra a \textbf{grade} (o ponto 256-QAM mais próximo). A própria entrada tem 1,97\,\% contra a grade: é o \textbf{piso}.
+    \item \textbf{Limitação:} um símbolo tem 32.768 + 2.304 amostras, mais que o teste (19.662). Demodulamos o registro inteiro e usamos só os blocos com mais da metade da FFT \textbf{depois do treino} (validação + teste): 3 blocos.
+    \item Para os modelos, a entrada recebe zeros antes do início (sinal desligado): uma saída por amostra, alinhada com $x$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Constelação 256-QAM: PA medido}
+  \centering
+  \figura{constellation_256qam_measured.png}{0.75\textwidth}\\
+  {\scriptsize Cinza: subportadoras da entrada; azul: da saída medida; $+$ vermelho: grade 256-QAM ideal. EVM da saída: 6,25\,\% contra a entrada e 5,67\,\% contra a grade.}
+\end{frame}
+
+\begin{frame}{Constelação 256-QAM: LSTM do PA}
+  \centering
+  \figura{constellation_256qam_lstm.png}{0.75\textwidth}\\
+  {\scriptsize Mesmos blocos do slide anterior, com a saída prevista pela LSTM no lugar da medida. Se a LSTM representa bem o PA, a dispersão e a EVM ficam próximas das do PA medido.}
+\end{frame}
+
 % ===========================================================================
 \section{Ganho linear por mínimos quadrados}
 % ===========================================================================
@@ -379,7 +414,7 @@
         \item O alvo do DPD é $G\,x$: precisamos de um único $G$ complexo (magnitude \textbf{e} fase).
         \item $G$ deve representar a \textbf{zona linear} do PA: as amostras comprimidas perto do pico puxariam o ajuste para baixo.
         \item Os dados são normalizados (pico = 0\,dB) e o \texttt{spec.json} não traz o ganho nem o P1dB: $G$ é um ganho \textbf{normalizado}, o que basta para o DPD.
-        \item O ganho usa \textbf{todas} as 98.304 amostras (treino + validação + teste).
+        \item $G$ é obtido \textbf{só da parte linear}: entram apenas as amostras com $0 < |x| < 0{,}7$ (97.635 das 98.304, do registro inteiro). As amostras comprimidas, perto do pico, ficam \textbf{fora} do ajuste.
       \end{itemize}
     \end{column}
     \begin{column}{0.47\textwidth}
@@ -477,7 +512,7 @@
       \end{table}
       \begin{itemize}
         \footnotesize
-        \item Com todas as amostras: $|G| = 1{,}1628$ (os picos puxam para baixo).
+        \item Só a zona linear entra no ajuste. Para comparação, incluindo as amostras comprimidas: $|G| = 1{,}1628$ (os picos puxam para baixo).
         \item $m > |G|$: com memória e AM/PM, os termos $y\,\conj{x}$ se cancelam parcialmente na soma complexa.
         \item O DPD usa o $G$ \textbf{complexo}.
       \end{itemize}
@@ -507,19 +542,50 @@
 \begin{frame}{Consequência: o alvo passa do que o PA entrega}
   \begin{itemize}
     \item $|G|\cdot\max|x| = 1{,}166$, mas o maior $|y|$ medido é $1{,}0$.
-    \item Nas amostras com $|x| > 0{,}857$, o alvo $G\,x$ está \textbf{acima} da saída máxima medida: 41 de 98.304 (0,04\,\%).
-    \item Decisão: \textbf{sem back-off} e sem reduzir $G$. Nessas amostras, o DPD pede ao PA amplitudes maiores que as medidas, e a LSTM do PA responde \textbf{extrapolando}.
-    \item Por isso, no treino do DPD, monitoramos $\max|u|$ por época e a característica $|u|\times|x|$.
+    \item Nas amostras com $|x| > 1/|G| = 0{,}857$, o alvo $G\,x$ está \textbf{acima} da saída máxima medida: 41 de 98.304 (0,04\,\%).
+    \item Para compensar a compressão, o DPD \textbf{expande} a entrada: nos picos, ele pede ao PA $|u| > \max|x|$.
+    \item Decisão: \textbf{sem back-off} e sem reduzir $G$. O DPD pode então levar $u$ a uma região em que o PA \textbf{nunca foi medido}.
   \end{itemize}
-  \vspace{2mm}
+  \vspace{4mm}
+  \centering
+  \begin{tikzpicture}[x=9.5cm, y=1cm, font=\scriptsize]
+    % faixa de entradas: com dados (verde) e extrapolacao (vermelho)
+    \fill[green!15] (0,0) rectangle (1,0.7);
+    \fill[red!12] (1,0) rectangle (1.4,0.7);
+    \draw (0,0) rectangle (1.4,0.7);
+    \draw[very thick] (1,-0.1) -- (1,1.45);
+    \node[align=center] at (0.5,0.35) {\textbf{Entradas vistas no treino da LSTM do PA}\\(a LSTM foi ajustada a medições)};
+    \node[align=center, red!70!black] at (1.2,0.35) {\textbf{Extrapolação}\\(sem medições)};
+    % eixo
+    \draw[-{Stealth[length=2mm]}] (0,-0.1) -- (1.47,-0.1) node[right] {amplitude $|u|$ na entrada do PA};
+    \foreach \v/\l in {0/0, 0.5/{0,5}, 1/{1,0}} {
+      \draw (\v,-0.15) -- (\v,-0.05);
+      \node[below] at (\v,-0.15) {\l};
+    }
+    % marcas
+    \draw[blue!70!black, thick] (0.917,0) -- (0.917,0.7);
+    \node[blue!70!black, anchor=south east, align=right] at (0.93,0.75) {$\max|x|$ do teste\\0,917};
+    \node[above, align=center] at (1,1.45) {$\max|x|$ do treino: 1,0};
+    \draw[orange!80!black, thick] (1.215,0) -- (1.215,0.7);
+    \node[orange!80!black, anchor=south, align=center] at (1.25,0.75) {$\max|u|$ com DPD\\(teste): \DPDmaxu};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Extrapolação: o que a LSTM do PA faz fora dos dados}
   \begin{columns}[T]
-    \begin{column}{0.55\textwidth}
-      \centering
-      \figura{pa_extrapolation.png}{\linewidth}
+    \begin{column}{0.44\textwidth}
+      \begin{itemize}
+        \footnotesize
+        \item \textbf{Extrapolar} = calcular a saída para uma entrada \textbf{maior} do que todas as do treino. A LSTM só aprendeu o PA em $|u| \le 1$; acima disso, a resposta não foi ajustada a nenhuma medição: é o que a rede ``supõe'' a partir da forma da curva.
+        \item O DPD é treinado \textbf{contra a LSTM}, não contra o PA real. Se a LSTM errar na região extrapolada, o DPD aprende a compensar um PA que não existe.
+        \item Teste ao lado: a mesma LSTM com a entrada aumentada 30\,\% ($x\times1{,}3$). À direita do tracejado ($\max|x|$ do treino), ela \textbf{satura} em $|y|\approx 1$, com mais dispersão: um comportamento fisicamente plausível.
+        \item Por isso, no treino do DPD, monitoramos $\max|u|$ por época e a característica $|u|\times|x|$.
+      \end{itemize}
     \end{column}
-    \begin{column}{0.42\textwidth}
-      \footnotesize
-      AM/AM do PA medido, da LSTM e da LSTM com $x\times1{,}3$. À direita do tracejado ($\max|x|$ do treino), a LSTM está fora dos dados e \textbf{satura} em $|y|\approx 1$, com mais dispersão: comportamento fisicamente plausível.
+    \begin{column}{0.54\textwidth}
+      \centering
+      \figura{pa_extrapolation.png}{\linewidth}\\
+      {\scriptsize AM/AM do PA medido, da LSTM e da LSTM com $x\times1{,}3$.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -527,6 +593,63 @@
 % ===========================================================================
 \section{DPD por aprendizado direto}
 % ===========================================================================
+
+\begin{frame}{Por que ``aprendizado direto''?}
+  Há duas formas clássicas de treinar um DPD; a diferença está em \textbf{onde o erro é medido}.
+  \vspace{2mm}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \textbf{Aprendizado indireto (ILA)}\\[1mm]
+      \centering
+      \resizebox{\linewidth}{!}{%
+      \begin{tikzpicture}[
+          node distance=6mm,
+          blk/.style={draw, rounded corners, minimum height=0.8cm, align=center, font=\small},
+          seta/.style={-{Stealth[length=2mm]}, thick}
+        ]
+        \node (x) {$x$};
+        \node[blk, fill=gray!10, right=of x] (pa) {PA};
+        \node[blk, fill=yellow!20, right=of pa] (post) {Pós-distorcedor\\(entrada: $y/G$)};
+        \node[right=of post] (xh) {$\hat x \approx x$};
+        \draw[seta] (x) -- (pa);
+        \draw[seta] (pa) -- node[above]{$y$} (post);
+        \draw[seta] (post) -- (xh);
+        \node[below=3mm of post, font=\scriptsize, align=center] {treinado, depois \textbf{copiado}\\para antes do PA};
+      \end{tikzpicture}}
+      \begin{itemize}
+        \footnotesize
+        \item Aprende o \textbf{inverso} do PA ``de trás para frente'' e supõe que ele também serve antes do PA.
+        \item O erro é medido na saída do pós-distorcedor, \textbf{não} na saída do PA.
+        \item Sensível ao ruído do $y$ medido; só é exato se o PA for inversível (com saturação, não é).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{Aprendizado direto (DLA)} --- o nosso\\[1mm]
+      \centering
+      \resizebox{\linewidth}{!}{%
+      \begin{tikzpicture}[
+          node distance=6mm,
+          blk/.style={draw, rounded corners, minimum height=0.8cm, align=center, font=\small},
+          seta/.style={-{Stealth[length=2mm]}, thick}
+        ]
+        \node (x) {$x$};
+        \node[blk, fill=green!15, right=of x] (dpd) {DPD};
+        \node[blk, fill=blue!10, right=of dpd] (pa) {PA\\(LSTM)};
+        \node[right=of pa] (y) {$\hat y \approx G\,x$};
+        \draw[seta] (x) -- (dpd);
+        \draw[seta] (dpd) -- node[above]{$u$} (pa);
+        \draw[seta] (pa) -- (y);
+        \node[below=3mm of pa, font=\scriptsize, align=center] {erro medido \textbf{na saída do PA}};
+      \end{tikzpicture}}
+      \begin{itemize}
+        \footnotesize
+        \item O DPD é otimizado \textbf{diretamente} pelo que queremos: $\min_\theta \|\mathrm{PA}(\mathrm{DPD}_\theta(x)) - G\,x\|^2$.
+        \item Não precisa do inverso do PA nem de supor que pré- e pós-inverso coincidem.
+        \item Exige saber como o erro na saída muda com $\theta$: a \textbf{derivada através do PA}. Por isso usamos a LSTM do PA (diferenciável) no lugar do PA físico.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
 
 \begin{frame}{A ideia: treinar o DPD através do gêmeo digital}
   \centering
@@ -538,24 +661,25 @@
     ]
     \node (x) {$x$};
     \node[blk, fill=green!15, right=of x] (dpd) {\textbf{DPD} $g_\theta$\\(treinável)};
-    \node[blk, fill=blue!10, right=14mm of dpd] (pa) {\textbf{LSTM do PA} $f_\phi$\\(congelada)};
+    \node[blk, fill=blue!10, right=14mm of dpd] (pa) {\textbf{LSTM do PA} $f_\phi$\\(congelada, $\phi$ fixo)};
     \node[right=of pa] (y) {$\hat y$};
-    \node[blk, fill=red!8, below=12mm of pa, minimum width=4.2cm] (loss) {$\mathcal{L} = \frac{1}{N}\sum_n \big|\hat y[n] - G\,x[n]\big|^2$};
-    \node[blk, fill=gray!10, minimum width=1.4cm, below=12mm of dpd] (g) {$\times\,G$};
 
     \draw[seta] (x) -- (dpd);
     \draw[seta] (dpd) -- node[above]{$u$} (pa);
     \draw[seta] (pa) -- (y);
-    \draw[seta] (y) |- (loss);
-    \draw[seta] (x) |- (g);
-    \draw[seta] (g) -- node[above, font=\scriptsize]{$G\,x$} (loss);
 
-    \draw[grad] ([yshift=3mm]pa.north east) -- node[above, font=\scriptsize]{$\partial\mathcal{L}/\partial u$ atravessa a LSTM} ([yshift=3mm]dpd.north east);
-    \node[font=\scriptsize, red!75!black, above=1mm of dpd.north] {atualiza $\theta$};
-    \node[font=\scriptsize, blue!60!black, below=0mm of pa.south, xshift=2mm, anchor=north west] {$\phi$ fixo};
+    % realimentacao: da saida de volta direto para o DPD
+    \draw[grad] (y.south) -- ++(0,-1.0) -| node[pos=0.25, below, font=\scriptsize, align=center, red!75!black]{realimentação direta para o DPD:\\o gradiente de $\mathcal{L}$ atravessa a LSTM do PA e atualiza $\theta$} (dpd.south);
+
+    % calculo da loss: so explicativo, sem setas
+    \node[blk, fill=red!8, below=19mm of pa, xshift=-12mm, minimum width=7.6cm, align=center] (loss)
+      {\textbf{Cálculo da loss}\\[1mm]
+       $\mathcal{L} = \frac{1}{N}\sum_n \big|\hat y[n] - G\,x[n]\big|^2$\\[1mm]
+       {\scriptsize $G$: ganho linear desejado (mínimos quadrados na zona linear)}};
   \end{tikzpicture}
-  \vspace{4mm}
+  \vspace{2mm}
   \begin{itemize}
+    \footnotesize
     \item Não sabemos qual deveria ser $u$, mas sabemos o que queremos \textbf{depois} do PA: $G\,x$.
     \item Não dá para fazer \textit{backpropagation} pelo PA físico $\Rightarrow$ usamos a LSTM do PA (diferenciável) no lugar dele.
     \item O treino \textbf{não usa o $y$ medido}: só $x$, $G$ e a LSTM do PA.
@@ -809,6 +933,18 @@ optimizer.step()             # atualiza so o DPD
       {\scriptsize $|u|\times|x|$: acima da diagonal, o DPD \textbf{expande} para compensar a compressão do PA; a expansão cresce com $|x|$, e poucas amostras ($|x| > 0{,}85$) passam do $\max|x|$ do treino.}
     \end{column}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Constelação 256-QAM: sem DPD}
+  \centering
+  \figura{constellation_256qam_nodpd.png}{0.75\textwidth}\\
+  {\scriptsize Sem DPD: só a LSTM do PA ($x \to$ PA). Mesma demodulação e mesmos blocos (validação + teste) da constelação do PA medido.}
+\end{frame}
+
+\begin{frame}{Constelação 256-QAM: com DPD}
+  \centering
+  \figura{constellation_256qam_dpd.png}{0.75\textwidth}\\
+  {\scriptsize Com DPD: DPD + LSTM do PA ($x \to$ DPD $\to$ PA). A EVM contra a entrada mede o quanto a cascata ficou linear: com $\mathrm{PA}(\mathrm{DPD}(x)) = G\,x$, ela seria zero, e a EVM contra a grade cairia ao piso da entrada (1,97\,\%).}
 \end{frame}
 
 % ===========================================================================
