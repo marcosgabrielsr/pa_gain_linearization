@@ -9,6 +9,7 @@ Esta pasta registra **o que foi feito**, **o que cada código faz** e **por que*
 | [diario/](diario/) | Diário de bordo: um arquivo por dia de trabalho (`AAAA-MM-DD.md`) | Ao fim de cada sessão: o que foi feito, resultados, dúvidas, próximos passos |
 | [adr/](adr/) | ADRs (*Architecture Decision Records*): uma decisão por arquivo, numerada | Sempre que uma escolha afetar o rumo do projeto (dados, arquitetura, métricas...) |
 | [codigo/](codigo/) | Explicação de cada código/notebook, bloco a bloco | Ao criar ou alterar um código relevante |
+| [apresentacao/](apresentacao/) | Guia das figuras da apresentação ([figuras.md](apresentacao/figuras.md)) | Ao mudar figuras ou slides |
 
 ### Diário × ADR
 
