@@ -1,8 +1,8 @@
 set -a; . ./.env; set +a
 REMOTE=${XEON_HOST:?defina XEON_HOST no .env}
 JUMP=${XEON_JUMP:?defina XEON_JUMP no .env}
-R=pa_gain_linearization/results/APA_200MHz
-OUT=results/models
+R=${XEON_RUN_DIR:?defina XEON_RUN_DIR no .env}
+OUT=${MODELS_DIR:?defina MODELS_DIR no .env}
 
 mkdir -p $OUT/pa $OUT/dpd
 
