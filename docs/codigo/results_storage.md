@@ -37,6 +37,8 @@ ResultsStorage(DPD_DIR, key_metric="val_nmse").export_best(lambda p: DpdLSTM(p["
 
 O `importNetworkFromPyTorch` com arquivos `.pt2` precisa de uma versão recente do MATLAB e do *Deep Learning Toolbox Converter for PyTorch Models*.
 
+O conversor do MATLAB R2026a usa internamente o PyTorch 2.8 e só lê `.pt2` exportado com `torch.export` nessa versão. Um `.pt2` de uma versão mais nova falha com *"PyTorch model failed to load"*. Por isso o `pyproject.toml` fixa `torch>=2.8,<2.9`. Se o MATLAB for atualizado, confira qual versão o novo conversor usa e ajuste o pin. Arquivos `.pt2` antigos são regerados com `scripts/export_pt2.py`.
+
 ```matlab
 net = importNetworkFromPyTorch("best_model.pt2");
 s = jsondecode(fileread("scalers.json"));
