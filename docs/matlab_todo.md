@@ -1,0 +1,54 @@
+# To-do: rodar PA LSTM + DPD no MATLAB
+
+Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os modelos exportados em `.pt2` + `scalers.json` ([codigo/results_storage.md](codigo/results_storage.md)).
+
+| Modelo | Arquivo | Janela (`ws`) | Entrada → saída |
+|---|---|---|---|
+| DPD (`DpdLSTM`) | `results/models/dpd/best_model.pt2` | 10 | `x` (`scaler_x`) → `u` (`scaler_x`) |
+| PA LSTM (`PaLSTM`) | `results/models/pa/best_model.pt2` | 30 | `u` (`scaler_x`) → `y` (`scaler_y`) |
+
+## 1. Corrigir o que já existe no `main.m`
+
+- [x] Trocar `jsondecode(path_dpd_lstm_scaler)` por `jsondecode(fileread(...))`. Do jeito que está, o MATLAB decodifica o texto do caminho, e não o conteúdo do arquivo.
+- [x] Ler **os dois** `scalers.json` (DPD com `ws = 10`, PA com `ws = 30`).
+- [x] Terminar a normalização: `iqn = (iq - s.scaler_x.mean') ./ s.scaler_x.scale'`.
+- [x] Colocar `matlab/*.asv` no `.gitignore`.
+
+## 2. Importar as redes
+
+- [ ] Conferir se a versão do MATLAB e o *Deep Learning Toolbox Converter for PyTorch Models* aceitam `.pt2`.
+- [ ] `net_dpd = importNetworkFromPyTorch(path_dpd_lstm)` e `net_pa = importNetworkFromPyTorch(path_pa_lstm)`.
+- [ ] Ver se o import gerou camadas *placeholder*/custom (a LSTM e o `out[:, -1, :]` podem não ser convertidos direto). Se gerou, resolvê-las.
+- [ ] Descobrir a ordem de dimensões que a rede importada espera. No Python é `(batch, ws, 2)`. No MATLAB talvez seja preciso usar `dlarray` com formato `"BTC"` ou um `permute`.
+
+## 3. Montar as janelas deslizantes (o `unfold` do Python)
+
+- [ ] Criar uma função que transforme o sinal normalizado `(N, 2)` em janelas `(N-W+1, W, 2)`.
+- [ ] Respeitar o alinhamento do `run_dpd` (`src/dpd/chain.py`):
+  - `u[k]` corresponde a `x[k + wd - 1]`
+  - `y_hat[k]` corresponde a `x[k + wd + wp - 2]`
+
+## 4. Rodar a cascata DPD → PA
+
+- [ ] Passar as janelas de `x` (normalizado com `scaler_x`) pelo DPD para obter `u`, que continua normalizado com `scaler_x`.
+- [ ] Montar janelas de `u` com `wp = 30` e passar pelo PA para obter `y_hat`, normalizado com `scaler_y`.
+- [ ] Desnormalizar: `u` com `scaler_x` e `y_hat` com `scaler_y`. Depois voltar para complexo.
+- [ ] Rodar também o PA sozinho, sem DPD, para ter a linha de base.
+
+## 5. Validar contra o Python (antes de confiar nos números)
+
+- [ ] Criar um script Python que rode `run_pa` e `run_dpd` no `test_input.csv` e salve `u` e `y_hat` em CSV ou `.mat`.
+- [ ] No MATLAB, comparar com essas saídas. O erro máximo deve ficar perto de 1e-5 (float32).
+
+## 6. Métricas e figuras no MATLAB
+
+- [ ] Alvo linear: `G·x`, com `G = gi + 1j*gq` de `results/models/pa/linear_gain.json`.
+- [ ] Portar NMSE, EVM e ACEPR (`src/metrics/metrics.py`). Os valores precisam bater com os do Python.
+- [ ] Comparar com e sem DPD: AM/AM, AM/PM e PSD (`pwelch`).
+- [ ] (Opcional) EVM 256-QAM (`src/metrics/evm_256qam.py`). Dá mais trabalho para portar.
+
+## 7. Organização e documentação
+
+- [ ] Separar o `main.m` em funções (`load_scalers`, `make_windows`, `run_cascade`, métricas).
+- [ ] Criar `docs/codigo/matlab.md` e atualizar a seção "Uso no MATLAB" de [codigo/results_storage.md](codigo/results_storage.md). O exemplo de lá usa só uma janela.
+- [ ] Commitar a pasta `matlab/`.
