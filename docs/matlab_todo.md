@@ -4,7 +4,7 @@ Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os mod
 
 | Modelo | Arquivo | Janela (`ws`) | Entrada → saída |
 |---|---|---|---|
-| DPD (`DpdLSTM`) | `results/models/dpd/best_model.pt2` | 10 | `x` (`scaler_x`) → `u` (`scaler_x`) |
+| DPD (só a LSTM `f` do `DpdLSTM`) | `results/models/dpd/best_model.pt2` | 10 | `x` (`scaler_x`) → `f(janela)`; `u = x[n] + f` (`scaler_x`) |
 | PA LSTM (`PaLSTM`) | `results/models/pa/best_model.pt2` | 30 | `u` (`scaler_x`) → `y` (`scaler_y`) |
 
 ## 1. Corrigir o que já existe no `main.m`
@@ -16,10 +16,10 @@ Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os mod
 
 ## 2. Importar as redes
 
-- [ ] Conferir se a versão do MATLAB e o *Deep Learning Toolbox Converter for PyTorch Models* aceitam `.pt2`.
-- [ ] `net_dpd = importNetworkFromPyTorch(path_dpd_lstm)` e `net_pa = importNetworkFromPyTorch(path_pa_lstm)`.
-- [ ] Ver se o import gerou camadas *placeholder*/custom (a LSTM e o `out[:, -1, :]` podem não ser convertidos direto). Se gerou, resolvê-las.
-- [ ] Descobrir a ordem de dimensões que a rede importada espera. No Python é `(batch, ws, 2)`. No MATLAB talvez seja preciso usar `dlarray` com formato `"BTC"` ou um `permute`.
+- [x] Conferir se a versão do MATLAB e o *Deep Learning Toolbox Converter for PyTorch Models* aceitam `.pt2`. O R2026a só lê `.pt2` exportado com **torch 2.8** (pin no `pyproject.toml`).
+- [x] `net_dpd = importNetworkFromPyTorch(path_dpd_lstm)` e `net_pa = importNetworkFromPyTorch(path_pa_lstm)`.
+- [x] Evitar camadas *placeholder*/custom: exportar com batch fixo 1, sem `h0`/`c0` explícitos e, no DPD, só a LSTM `f`. As duas redes viram camadas nativas.
+- [x] Ordem de dimensões: entrada `dlarray(X, "CBT")` com `X` de tamanho `(2, batch, ws)`. Saída `(2, batch)`. No DPD, `u = X(:, :, end) + saída` (soma residual no MATLAB). Ver [codigo/results_storage.md](codigo/results_storage.md).
 
 ## 3. Montar as janelas deslizantes (o `unfold` do Python)
 

@@ -17,9 +17,10 @@ O `ResultsStorage` é usado pelos dois grid searches (`GridSearchLSTM` e `GridSe
 O `save_best` chama `_export_matlab`, que grava o `best_model.pt2` e o `scalers.json` toda vez que surge um novo melhor modelo.
 
 - O modelo é copiado (`deepcopy`), passado para CPU/float32 e posto em `eval()`, com o dropout desligado. O modelo que segue no treino não é alterado.
-- A entrada é `(batch, ws, 2)` (I/Q normalizados), com `batch` dinâmico. O exemplo usado na exportação tem batch 2, porque com batch 1 o `torch.export` fixa essa dimensão em 1.
+- A entrada é `(1, ws, 2)` (I/Q normalizados), com batch **fixo em 1**. O conversor do MATLAB não aceita `dynamic_shapes`, e a rede importada aceita qualquer batch no `predict` mesmo assim.
 - **LSTM do PA:** janela de `x` normalizado com `scaler_x` → `y` normalizado com `scaler_y` (último instante).
-- **DPD (`DpdLSTM`):** janela de `x` normalizado com `scaler_x` → `u` normalizado com `scaler_x`. Só o DPD é exportado, sem o gêmeo do PA.
+- **DPD (`DpdLSTM`):** só a LSTM interna `f` é exportada, sem o gêmeo do PA. Ela leva a janela de `x` normalizado com `scaler_x` à correção `f(janela)`, e a soma residual `u = x[n] + f(janela)` é feita no MATLAB. Exportado inteiro, o `DpdLSTM` vira camadas custom no MATLAB, e a saída sai no formato errado.
+- O `PaLSTM.forward` não cria `h0`/`c0` com `torch.zeros`: o `nn.LSTM` já começa do zero. Com os `torch.zeros`, o import gera uma camada custom com código `.m` inválido.
 
 ### Resultados que já existiam: `export_best(build_model)`
 
@@ -39,16 +40,22 @@ O `importNetworkFromPyTorch` com arquivos `.pt2` precisa de uma versão recente 
 
 O conversor do MATLAB R2026a usa internamente o PyTorch 2.8 e só lê `.pt2` exportado com `torch.export` nessa versão. Um `.pt2` de uma versão mais nova falha com *"PyTorch model failed to load"*. Por isso o `pyproject.toml` fixa `torch>=2.8,<2.9`. Se o MATLAB for atualizado, confira qual versão o novo conversor usa e ajuste o pin. Arquivos `.pt2` antigos são regerados com `scripts/export_pt2.py`.
 
+Com a exportação acima, as duas redes viram camadas nativas (`SequenceInputLayer`, `NetworkLayer` com a LSTM, `FullyConnectedLayer`). A entrada é um `dlarray` no formato `"CBT"`, de tamanho `(2, batch, ws)`, e a saída é `(2, batch)`:
+
 ```matlab
 net = importNetworkFromPyTorch("best_model.pt2");
 s = jsondecode(fileread("scalers.json"));
 
-% x: sinal complexo (coluna), janela com as últimas s.ws amostras
-iq = ([real(x) imag(x)] - s.scaler_x.mean') ./ s.scaler_x.scale';
-win = reshape(iq(end-s.ws+1:end, :), 1, s.ws, 2);   % (batch, ws, 2)
-out = predict(net, win);                           % a ordem das dimensões pode exigir dlarray/permute, conforme o import
-out = out .* s.scaler_y.scale' + s.scaler_y.mean';  % DPD: use s.scaler_x
-y = out(1) + 1j*out(2);
+% x: sinal complexo (coluna). Janelas deslizantes das últimas s.ws amostras
+iq = ([real(x) imag(x)] - s.scaler_x.mean') ./ s.scaler_x.scale';          % (N, 2)
+idx = (0:s.ws-1) + (1:size(iq, 1)-s.ws+1)';                                  % (B, ws)
+X = permute(reshape(iq(idx, :), [], s.ws, 2), [3 1 2]);                     % (2, B, ws)
+out = extractdata(predict(net, dlarray(single(X), "CBT")));                % (2, B)
+
+% PA:  y = out, desnormalizado com s.scaler_y
+% DPD: u = X(:, :, end) + out (soma residual), desnormalizado com s.scaler_x
+out = out' .* s.scaler_y.scale' + s.scaler_y.mean';
+y = out(:, 1) + 1j*out(:, 2);
 ```
 
-A ordem das dimensões que o MATLAB espera depende de como o import interpreta a rede. Por isso, a primeira vez convém conferir o resultado contra o `run_pa`/`run_dpd` em Python, com a mesma janela.
+Conferido no MATLAB R2026a contra o PyTorch, com 64 janelas: diferença máxima de 2e-6 no PA e 1e-7 no DPD.

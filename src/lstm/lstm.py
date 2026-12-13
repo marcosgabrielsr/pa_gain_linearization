@@ -1,4 +1,3 @@
-import torch
 import torch.nn as nn
 
 class PaLSTM(nn.Module):
@@ -19,9 +18,8 @@ class PaLSTM(nn.Module):
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
-        h0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size, dtype=x.dtype, device=x.device)
-        c0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size, dtype=x.dtype, device=x.device)
-        out, _ = self.lstm(x, (h0, c0))
+        # No explicit h0/c0: nn.LSTM already starts from zeros, and torch.zeros here breaks the MATLAB import
+        out, _ = self.lstm(x)
 
         out = self.fc(out[:, -1, :])
         return out

@@ -57,10 +57,12 @@ class ResultsStorage:
         self._export_matlab(model, params["ws"], scaler_x, scaler_y)
 
     def _export_matlab(self, model, ws, scaler_x, scaler_y):
-        # best_model.pt2 (torch.export, input (batch, ws, 2)) and scalers.json, for importNetworkFromPyTorch in MATLAB
+        # best_model.pt2 (torch.export, input (1, ws, 2)) and scalers.json, for importNetworkFromPyTorch in MATLAB.
+        # Static batch: MATLAB rejects dynamic shapes, and the imported network accepts any batch anyway.
+        # DpdLSTM: only its LSTM f is exported; the residual u = x[n] + f(window) is done in MATLAB
         model = copy.deepcopy(model).cpu().to(torch.float32).eval()
-        example = (torch.zeros(2, int(ws), 2),)  # batch 2: with 1 torch.export fixes the batch dim
-        exported = torch.export.export(model, example, dynamic_shapes=({0: torch.export.Dim("batch")},))
+        model = getattr(model, "f", model)
+        exported = torch.export.export(model, (torch.zeros(1, int(ws), 2),))
         torch.export.save(exported, self.best_pt2_path)
 
         scalers = {name: {"mean": sc.mean_.tolist(), "scale": sc.scale_.tolist()}
