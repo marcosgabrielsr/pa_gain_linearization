@@ -30,10 +30,10 @@ Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os mod
 
 ## 4. Rodar a cascata DPD → PA
 
-- [ ] Passar as janelas de `x` (normalizado com `scaler_x`) pelo DPD para obter `u`, que continua normalizado com `scaler_x`.
-- [ ] Montar janelas de `u` com `wp = 30` e passar pelo PA para obter `y_hat`, normalizado com `scaler_y`.
-- [ ] Desnormalizar: `u` com `scaler_x` e `y_hat` com `scaler_y`. Depois voltar para complexo.
-- [ ] Rodar também o PA sozinho, sem DPD, para ter a linha de base.
+- [x] Passar as janelas de `x` (normalizado com `scaler_x`) pelo DPD para obter `u`, que continua normalizado com `scaler_x`.
+- [x] Montar janelas de `u` com `wp = 30` e passar pelo PA para obter `y_hat`, normalizado com `scaler_y`.
+- [x] Desnormalizar: `u` com `scaler_x` e `y_hat` com `scaler_y`. Depois voltar para complexo.
+- [x] Rodar também o PA sozinho, sem DPD, para ter a linha de base.
 
 ## 5. Validar contra o Python (antes de confiar nos números)
 
