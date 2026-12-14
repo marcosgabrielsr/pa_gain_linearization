@@ -23,8 +23,8 @@ Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os mod
 
 ## 3. Montar as janelas deslizantes (o `unfold` do Python)
 
-- [ ] Criar uma função que transforme o sinal normalizado `(N, 2)` em janelas `(N-W+1, W, 2)`.
-- [ ] Respeitar o alinhamento do `run_dpd` (`src/dpd/chain.py`):
+- [x] Criar uma função que transforme o sinal normalizado `(N, 2)` em janelas `(2, B, W)`, com `B = N-W+1` (formato `"CBT"`): `make_windows` no `main.m`.
+- [x] Respeitar o alinhamento do `run_dpd` (`src/dpd/chain.py`):
   - `u[k]` corresponde a `x[k + wd - 1]`
   - `y_hat[k]` corresponde a `x[k + wd + wp - 2]`
 

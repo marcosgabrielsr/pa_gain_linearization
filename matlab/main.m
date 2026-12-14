@@ -35,3 +35,12 @@ iqn = (iq - sdpd.scaler_x.mean') ./ sdpd.scaler_x.scale';
 net_pa = importNetworkFromPyTorch(path_pa_lstm);
 net_dpd = importNetworkFromPyTorch(path_dpd_lstm);
 
+%% Useful functions
+% Make the sliding windows
+function X = make_windows(iq, ws)
+    N = size(iq, 1);
+    B = N - ws + 1;
+    idx = (1:B)' + (0:ws-1);                       % (B, ws): índices de cada janela
+    I = iq(:, 1);  Q = iq(:, 2);
+    X = permute(cat(3, I(idx), Q(idx)), [3 1 2]);  % (2, B, ws)
+end
