@@ -67,6 +67,12 @@ ybn = double(extractdata(predict(net_pa, dlarray(single(Xb), "CBT"))))';
 y_pa = ybn .* spa.scaler_y.scale' + spa.scaler_y.mean';
 y_pa = y_pa(:, 1) + 1j*y_pa(:, 2);
 
+%% 5. Check against PyTorch
+ref = load(fullfile(root, "results", "models", "python_reference.mat"));
+fprintf("max |u - u_py|        = %.2e\n", max(abs(u - ref.u)));
+fprintf("max |y_hat - y_hat_py| = %.2e\n", max(abs(y_hat - ref.y_hat)));
+fprintf("max |y_pa - y_pa_py|   = %.2e\n", max(abs(y_pa - ref.y_pa)));
+
 %% Useful functions
 % Make the sliding windows
 function X = make_windows(iq, ws)

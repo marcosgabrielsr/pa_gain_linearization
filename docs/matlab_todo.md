@@ -37,8 +37,8 @@ Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os mod
 
 ## 5. Validar contra o Python (antes de confiar nos números)
 
-- [ ] Criar um script Python que rode `run_pa` e `run_dpd` no `test_input.csv` e salve `u` e `y_hat` em CSV ou `.mat`.
-- [ ] No MATLAB, comparar com essas saídas. O erro máximo deve ficar perto de 1e-5 (float32).
+- [x] Criar um script Python que rode `run_pa` e `run_dpd` no `test_input.csv` e salve `u` e `y_hat` em CSV ou `.mat`: `scripts/export_matlab_reference.py` grava `results/models/python_reference.mat` (`u`, `y_hat`, `y_pa`).
+- [x] No MATLAB, comparar com essas saídas. O erro máximo deve ficar perto de 1e-5 (float32). Resultado: `u` 1.3e-7, `y_hat` 5.5e-7, `y_pa` 5.8e-7.
 
 ## 6. Métricas e figuras no MATLAB
 
