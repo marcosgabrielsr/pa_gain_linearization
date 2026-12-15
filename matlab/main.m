@@ -146,7 +146,7 @@ fprintf("\n%-16s %10s %10s %10s %7s\n", "256-QAM EVM", "vs grid", "vs input", "f
 for i = 1:2
     r = evm_256qam(x_all, qam_outs{i}, fs, region, qam_titles(i));
     r_py = [ref.("qam_" + qam_names(i) + "_grid"), ref.("qam_" + qam_names(i) + "_input"), ...
-            ref.("qam_" + qam_names(i) + "_floor"), ref.("qam_" + qam_names(i) + "_blocks")];
+            ref.("qam_" + qam_names(i) + "_floor"), double(ref.("qam_" + qam_names(i) + "_blocks"))];
     fprintf("%-16s %10.3f %10.3f %10.3f %7d\n", qam_names(i) + " (MATLAB)", r.grid, r.input, r.floor, r.blocks);
     fprintf("%-16s %10.3f %10.3f %10.3f %7d\n", qam_names(i) + " (Python)", r_py);
 end

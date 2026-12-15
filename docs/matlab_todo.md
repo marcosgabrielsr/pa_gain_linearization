@@ -45,7 +45,7 @@ Migração da simulação PyTorch para o MATLAB (pasta `matlab/`), usando os mod
 - [x] Alvo linear: `G·x`, com `G = gi + 1j*gq` de `results/models/pa/linear_gain.json`.
 - [x] Portar NMSE, EVM e ACEPR (`src/metrics/metrics.py`). Os valores precisam bater com os do Python. Bateram até a 3ª casa. O Welch do ACEPR foi escrito à mão (`psd_lin`), porque `hann`/`pwelch` exigem o *Signal Processing Toolbox*.
 - [x] Comparar com e sem DPD: AM/AM, AM/PM e PSD (Welch).
-- [x] (Opcional) EVM 256-QAM (`src/metrics/evm_256qam.py`): seção 8 do `main.m`, com `find_peaks` próprio (sem toolbox). Índices e `find_peaks` conferidos com uma tradução em numpy; falta conferir a tabela no MATLAB contra o Python (`qam_*` no `python_reference.mat`).
+- [x] (Opcional) EVM 256-QAM (`src/metrics/evm_256qam.py`): seção 8 do `main.m`, com `find_peaks` próprio (sem toolbox). Índices e `find_peaks` conferidos com uma tradução em numpy. Bateu com o Python no MATLAB.
 
 ## 7. Organização e documentação
 
